@@ -5,9 +5,9 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 
-def generer_cle_rsa() -> tuple[rsa.RSAPrivateKey, rsa.RSAPublicKey]:
+def generer_cle_rsa(taille=2048) -> tuple[rsa.RSAPrivateKey, rsa.RSAPublicKey]:
     """Cree une paire RSA de 2048 bits."""
-    cle_privee = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    cle_privee = rsa.generate_private_key(public_exponent=65537, key_size=taille)
     return cle_privee, cle_privee.public_key()
 
 
@@ -49,3 +49,25 @@ def verifier_signature( cle_publique, signature, contenu) -> bool:
     except InvalidSignature:
         return False
     return True
+
+#export clé privé
+def export_pem(cle_prive):
+    cle_priv_pem = cle_prive.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption()
+    )
+    return cle_priv_pem
+
+
+# Exportation de la clé publique
+def export_pem_public(cle_pub):
+    cle_pub_pem = cle_pub.public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo
+    )
+    return cle_pub_pem
+
+
+def charger_cle_privee(pem):
+    return serialization.load_pem_private_key( pem, password=None)

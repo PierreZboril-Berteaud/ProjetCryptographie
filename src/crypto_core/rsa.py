@@ -71,3 +71,9 @@ def export_pem_public(cle_pub):
 
 def charger_cle_privee(pem):
     return serialization.load_pem_private_key( pem, password=None)
+
+
+def verifier_correspondance_cles(cle_privee, cle_publique):
+    """Verifie que la cle publique correspond a la cle privee."""
+    publique_associee = cle_privee.public_key()
+    return (publique_associee.public_numbers() == cle_publique.public_numbers())

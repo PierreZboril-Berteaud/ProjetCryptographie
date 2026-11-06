@@ -1,10 +1,10 @@
 from pathlib import Path
-from src.crypto_core.rsa import export_pem, export_pem_public, charger_cle_privee
+from src.crypto_core.rsa import export_pem, export_pem_public, charger_cle_privee, verifier_correspondance_cles
 from src.crypto_core.aes import chiffrer_avec_nonce, deriver_cle, dechiffrer
 import json, base64, getpass, secrets
 
-from pathlib import Path
 from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives import serialization
 from src.config.config_securite import obtenir_profil, TAILLE_SEL, TAILLE_NONCE, MIN_CHAR_MDP
 
 
@@ -44,7 +44,7 @@ class KeyStore:
                 print("Les deux mots de passe ne correspondent pas")
             else:
                 return mdp1
-    
+        
     def creer(self):
         if self.existe():
             raise FileExistsError("L'utilisateur existe déjà")
@@ -117,8 +117,18 @@ class KeyStore:
         # Charger la clé privée en mémoire
         cle_privee = charger_cle_privee(cle_priv_pem)
 
-        # 5. Garder la clé en mémoire pendant la session
+        # Charger la clé publique enregistrée
+        chemin_public = self.dossier_cles / f"{self.user}.pub.pem"
+
+        with open(chemin_public, "rb") as fichier:
+            cle_publique = serialization.load_pem_public_key(fichier.read())
+
+        # Vérifier la correspondance
+        if not verifier_correspondance_cles(cle_privee, cle_publique):
+            raise ValueError("La clé publique ne correspond pas à la clé privée.")
+
         self.cle_privee = cle_privee
+        self.cle_publique = cle_publique
 
         return cle_privee
 

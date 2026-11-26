@@ -17,7 +17,6 @@ from src.crypto_core.ecdhe import (
     effacer_octets,
     generer_paire_ephemere,
 )
-from src.crypto_core.rsa import signer, verifier_signature
 
 
 @dataclass

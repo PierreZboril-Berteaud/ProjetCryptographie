@@ -42,7 +42,7 @@ valide pour les démonstrations suivantes.
 
 ### 2. Rejouer le même paquet
 
-La fonction `demonstrer_rejeu` reçoit le paquet une première fois, puis
+La fonction `demontrer_rejeu` reçoit le paquet une première fois, puis
 réessaie de le recevoir avec le même objet de protection : le second essai
 doit être refusé.
 

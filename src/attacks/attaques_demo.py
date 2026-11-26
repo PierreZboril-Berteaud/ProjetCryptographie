@@ -63,7 +63,7 @@ def falsification(paquet: Paquet, cle_privee_destinataire ,cle_publique_expedite
         print("ERREUR : le paquet modifié a été accepté.")
 
 
-def demonstrer_rejeu(paquet: Paquet, cle_privee_destinataire, cle_publique_expediteur) :
+def demontrer_rejeu(paquet: Paquet, cle_privee_destinataire, cle_publique_expediteur) :
     """Reçoit deux fois le paquet"""
     print("\n2. Rejeu")
 

@@ -50,7 +50,7 @@ def transmettre(donnees):
 
 def main():
     choix = argparse.ArgumentParser(description="Attaquant Mallory")
-    choix.add_argument("mode", nargs="?", default="forward",
+    choix.add_argument("mode", nargs="?", default="interception",
         choices=["interception", "falsification", "rejeu", "usurpation", "compromission"],
     )
     arguments = choix.parse_args()
@@ -66,6 +66,8 @@ def main():
             donnees = recevoir(connexion)
 
         if arguments.mode == "interception":
+            print("Paquet reçu par Mallory :")
+            print(donnees)
             transmettre(donnees)
             print("Mallory a transmis le paquet sans modification.")
 

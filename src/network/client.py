@@ -28,11 +28,7 @@ def main():
         print("Le message ne peut pas être vide.")
         return
 
-    paquet = creer_message(
-        expediteur="Alice",
-        destinataire="Bob",
-        message=texte,
-        compteur=1,
+    paquet = creer_message(expediteur="Alice", destinataire="Bob", message=texte, compteur=1,
         cle_privee_expediteur=cle_privee_alice,
         cle_publique_destinataire=cle_publique_bob,
     )

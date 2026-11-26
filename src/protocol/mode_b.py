@@ -1,6 +1,7 @@
 """Protocole Mode B : Forward Secrecy (ECDHE X25519 + RSA-PSS) et AES-256-GCM."""
 
 from __future__ import annotations
+from src.crypto_core.rsa import signer, verifier_signature
 
 import base64
 import json
@@ -161,10 +162,10 @@ class SessionModeB:
             raise ValueError("Identités incohérentes dans le handshake Mode B.")
 
         t0 = time.perf_counter()
-        valide = verifier(
+        valide = verifier_signature(
             cle_publique_rsa_pair,
-            handshake_recu.contenu_a_signer(),
             handshake_recu.signature,
+            handshake_recu.contenu_a_signer(),
         )
         t_verif = (time.perf_counter() - t0) * 1000
         if not valide:

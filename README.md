@@ -29,7 +29,7 @@ prête à être déployée sur Internet.
   mais n'est pas intégré à la démo réseau Alice–Mallory–Bob.
 - **Transport TCP local** : trois programmes représentent Alice, le relais
   Mallory et Bob; les paquets sont encodés en JSON/Base64.
-- **Scénarios pédagogiques** : interception, falsification, rejeu, usurpation
+- **Scénarios** : interception, falsification, rejeu, usurpation
   et compromission supposée d'une clé.
 - **Coffre de clés local** : stocke une clé privée RSA chiffrée avec une clé
   dérivée par Scrypt et AES-GCM.
@@ -130,7 +130,7 @@ graphiques de résultats.
 - [Protocole et modes A/B](docs/protocole.md)
 - [Primitives cryptographiques](docs/cryptographie.md)
 - [Démonstration réseau](docs/network.md)
-- [Scénarios pédagogiques](docs/attacks.md)
+- [Scénarios attaques](docs/attacks.md)
 - [Coffre de clés](docs/keystore.md)
 - [Structure des paquets](docs/paquet.md)
 - [Configuration de sécurité](docs/configuration.md)

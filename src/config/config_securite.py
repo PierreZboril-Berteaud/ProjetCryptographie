@@ -41,7 +41,7 @@ TAILLE_CLE_AES = 32
 TAILLE_SEL = 16
 TAILLE_NONCE = 12
 
-MIN_CHAR_MDP = 14
+MIN_CHAR_MDP = 2 #2 pour la demonstration mais 14 recommandé
 
 # Mémoire maximale autorisée pour scrypt : 256 Mio
 SCRYPT_MAXMEM = 2**28

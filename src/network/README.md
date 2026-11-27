@@ -32,6 +32,15 @@ clé privée en clair après l'enregistrement réussi. La migration conserve la
 paire RSA existante; le profil choisi règle les paramètres scrypt du coffre.
 Ne partagez jamais les mots de passe. Ils ne sont pas transmis sur le réseau.
 
+Un script Bash qui prépare ces coffres et rappelle les commandes pour les trois
+terminaux est disponible à la racine dans
+[`demo/demo_keystore_reseau_attaques.sh`](../../demo/demo_keystore_reseau_attaques.sh).
+Par exemple :
+
+```bash
+bash demo/demo_keystore_reseau_attaques.sh falsification
+```
+
 ## 1. Terminal 1 : Bob
 
 ```powershell

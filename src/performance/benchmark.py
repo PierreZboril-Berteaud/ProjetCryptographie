@@ -49,6 +49,17 @@ class ResultatBenchmark:
     handshake_octets: int = 0
 
 
+def entier_positif(valeur: str) -> int:
+    """Lit un paramètre entier qui doit être supérieur à zéro."""
+    try:
+        nombre = int(valeur)
+    except ValueError as erreur:
+        raise argparse.ArgumentTypeError("Entrez un entier positif.") from erreur
+    if nombre <= 0:
+        raise argparse.ArgumentTypeError("La valeur doit être supérieure à zéro.")
+    return nombre
+
+
 def _percentile(valeurs: list[float], p: float) -> float:
     if not valeurs:
         return 0.0
@@ -57,14 +68,19 @@ def _percentile(valeurs: list[float], p: float) -> float:
     return triees[idx]
 
 
-def _taille_fil_mode_a(paquet: Paquet) -> int:
-    """Taille JSON/Base64 + '\\n' identique a src/network/network_utils.py."""
-    return len(json.dumps(paquet_vers_dict(paquet), ensure_ascii=False).encode("utf-8") + b"\n")
+def _taille_fil_mode_a(paquet: Paquet, req_id: int) -> int:
+    """Taille de la requête JSON/Base64 utilisée par le benchmark réseau."""
+    contenu = paquet_vers_dict(paquet)
+    contenu.update({"type": "A_MSG", "req_id": req_id})
+    return len(json.dumps(contenu, ensure_ascii=False).encode("utf-8") + b"\n")
 
 
-def _taille_fil_mode_b(paquet_octets: bytes) -> int:
-    """Taille JSON/Base64 + '\\n' alignee sur le transport reseau."""
-    return len(paquet_octets) + 1
+def _taille_fil_mode_b(paquet_octets: bytes, type_message: str, req_id: int) -> int:
+    """Ajoute l'enveloppe de transport à un paquet sérialisé du mode B."""
+    contenu = json.loads(paquet_octets.decode("utf-8"))
+    contenu.pop("mode", None)
+    contenu.update({"type": type_message, "req_id": req_id})
+    return len(json.dumps(contenu, ensure_ascii=False).encode("utf-8") + b"\n")
 
 
 def mesurer_mode_a(taille_rsa: int, nb_messages: int, message: str) -> ResultatBenchmark:
@@ -119,7 +135,7 @@ def mesurer_mode_a(taille_rsa: int, nb_messages: int, message: str) -> ResultatB
             texte_chiffre=texte_chiffre,
             signature=sig,
         )
-        tailles.append(_taille_fil_mode_a(paquet))
+        tailles.append(_taille_fil_mode_a(paquet, compteur))
 
         t3 = time.perf_counter()
         ok = verifier_signature(alice_pub, paquet.signature, paquet.donnees_a_signer())
@@ -192,7 +208,9 @@ def mesurer_mode_b(taille_rsa: int, nb_messages: int, message: str) -> ResultatB
         + float(m_a_fin["temps_verification_ms"])
         + float(m_b_fin["temps_verification_ms"])
     )
-    handshake_octets = _taille_fil_mode_b(octets_hs_a) + _taille_fil_mode_b(octets_hs_b)
+    handshake_octets = _taille_fil_mode_b(
+        octets_hs_a, "B_HANDSHAKE", 0
+    ) + _taille_fil_mode_b(octets_hs_b, "B_HANDSHAKE", 0)
 
     # 2. Cout recurrent par message (AES-256-GCM uniquement)
     latences: list[float] = []
@@ -203,7 +221,7 @@ def mesurer_mode_b(taille_rsa: int, nb_messages: int, message: str) -> ResultatB
         _, m_rec = bob.dechiffrer_message(PaquetModeB.depuis_octets(octets_msg))
 
         latences.append(float(m_env["temps_aes_ms"]) + float(m_rec["temps_aes_ms"]))
-        tailles.append(_taille_fil_mode_b(octets_msg))
+        tailles.append(_taille_fil_mode_b(octets_msg, "B_MSG", paquet.compteur))
 
     alice.fermer_session()
     bob.fermer_session()
@@ -256,8 +274,8 @@ def generer_graphiques(
     fig, ax = plt.subplots(figsize=(9.5, 5.0))
     tailles = [r.taille_paquet_octets for r in resultats]
     barres = ax.bar(labels, tailles, color=couleurs)
-    ax.set_title(f"Taille comparable d'un paquet sérialisé JSON/Base64 + \\n ({taille_msg} o)")
-    ax.set_ylabel("Taille sur le fil (octets)")
+    ax.set_title(f"Taille de la requête JSON/Base64 ({taille_msg} o)")
+    ax.set_ylabel("Taille de la trame applicative (octets)")
     ax.grid(axis="y", linestyle="--", alpha=0.4)
     for barre, r in zip(barres, resultats):
         texte = f"{int(r.taille_paquet_octets)} o"
@@ -268,14 +286,12 @@ def generer_graphiques(
     fig.savefig(os.path.join(dossier, "02_taille_paquets.png"), dpi=150)
     plt.close(fig)
 
-    # 3. Cout cryptographique detaille (recurrent + barre separee handshake B)
+    # 3. Coût cryptographique récurrent; le handshake est montré séparément.
     fig, ax = plt.subplots(figsize=(9.5, 5.0))
     aes = [r.aes_ms for r in resultats]
     cle = [r.echange_cle_ms for r in resultats]
     sig = [r.signature_ms for r in resultats]
     ver = [r.verification_ms for r in resultats]
-    hs = [r.handshake_ms for r in resultats]
-
     b1 = [a + c for a, c in zip(aes, cle)]
     b2 = [x + s for x, s in zip(b1, sig)]
 
@@ -283,22 +299,44 @@ def generer_graphiques(
     ax.bar(labels, cle, bottom=aes, label="RSA-OAEP (par msg)", color="#F58518")
     ax.bar(labels, sig, bottom=b1, label="Signature RSA-PSS (par msg)", color="#E45756")
     ax.bar(labels, ver, bottom=b2, label="Vérification RSA-PSS (par msg)", color="#72B7B2")
-    ax.bar(labels, hs, bottom=[x + v for x, v in zip(b2, ver)], label="Handshake Mode B (1x / session)", color="#B279A2", alpha=0.75)
 
-    ax.set_title("Décomposition du coût cryptographique (récurrent vs handshake initial B)")
-    ax.set_ylabel("Temps (ms)")
+    ax.set_title("Coût cryptographique récurrent par message (handshake exclu)")
+    ax.set_ylabel("Temps moyen (ms)")
     ax.legend()
     ax.grid(axis="y", linestyle="--", alpha=0.4)
     fig.tight_layout()
     fig.savefig(os.path.join(dossier, "03_cout_cryptographique.png"), dpi=150)
     plt.close(fig)
 
+    # Le handshake a lieu une fois par session, donc il ne se mélange pas au coût par message.
+    resultats_b = [r for r in resultats if r.mode == "B"]
+    if resultats_b:
+        fig, ax = plt.subplots(figsize=(8, 4.8))
+        labels_b = [f"RSA-{r.taille_rsa}" for r in resultats_b]
+        valeurs = [r.handshake_ms for r in resultats_b]
+        barres = ax.bar(labels_b, valeurs, color="#B279A2")
+        ax.set_title("Coût cryptographique du handshake Mode B (une fois par session)")
+        ax.set_ylabel("Temps (ms)")
+        ax.grid(axis="y", linestyle="--", alpha=0.4)
+        for barre, valeur in zip(barres, valeurs):
+            ax.text(
+                barre.get_x() + barre.get_width() / 2,
+                valeur,
+                f"{valeur:.2f} ms",
+                ha="center",
+                va="bottom",
+                fontsize=9,
+            )
+        fig.tight_layout()
+        fig.savefig(os.path.join(dossier, "04_handshake_mode_b.png"), dpi=150)
+        plt.close(fig)
+
 
 def afficher_tableau(resultats: list[ResultatBenchmark], nb_messages: int, taille_msg: int) -> None:
     print(f"\n=== Benchmark hors reseau ({nb_messages} messages de {taille_msg} o / config) ===")
     print(
         f"{'Config':<16} | {'Keygen':>8} | {'HS(ms)':>7} | {'HS(o)':>6} | "
-        f"{'Moy(ms)':>8} | {'Med(ms)':>8} | {'p95(ms)':>8} | {'Fil(o)':>7}"
+        f"{'Moy(ms)':>8} | {'Med(ms)':>8} | {'p95(ms)':>8} | {'Req(o)':>7}"
     )
     print("-" * 92)
     for r in resultats:
@@ -313,8 +351,8 @@ def afficher_tableau(resultats: list[ResultatBenchmark], nb_messages: int, taill
 def main() -> None:
     parser = argparse.ArgumentParser(description="Benchmark crypto hors reseau (Mode A vs Mode B)")
     parser.add_argument("--rsa", nargs="+", type=int, choices=[2048, 3072, 4096], default=[2048, 3072, 4096])
-    parser.add_argument("--nb-messages", type=int, default=30)
-    parser.add_argument("--taille-msg", type=int, default=128)
+    parser.add_argument("--nb-messages", type=entier_positif, default=100)
+    parser.add_argument("--taille-msg", type=entier_positif, default=128)
     args = parser.parse_args()
 
     message = "M" * args.taille_msg

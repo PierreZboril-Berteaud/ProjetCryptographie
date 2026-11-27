@@ -2,3 +2,4 @@ __pycache__/
 *.py[cod]
 .venv/
 src/keystore/cles/*.pem
+src/keystore/cles/*.key.enc

@@ -1,40 +1,54 @@
+"""Coffre-fort local pour les clés privées RSA."""
+
 from pathlib import Path
-from src.crypto_core.rsa import export_pem, export_pem_public, charger_cle_privee, verifier_correspondance_cles
-from src.crypto_core.aes import chiffrer_avec_nonce, deriver_cle, dechiffrer
-import json, base64, getpass, secrets
+import base64
+import getpass
+import json
+import secrets
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import serialization
-from src.config.config_securite import obtenir_profil, TAILLE_SEL, TAILLE_NONCE, MIN_CHAR_MDP
+from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey, RSAPublicKey
+
+from src.config.config_securite import MIN_CHAR_MDP, TAILLE_NONCE, TAILLE_SEL, obtenir_profil
+from src.crypto_core.aes import chiffrer_avec_nonce, dechiffrer, deriver_cle
+from src.crypto_core.rsa import charger_cle_privee,export_pem,export_pem_public,generer_cle_rsa,verifier_correspondance_cles
+
+
+DOSSIER_CLES = Path(__file__).resolve().parent / "cles"
+
+
+def _valider_utilisateur(user: str) -> None:
+    if not user or user in {".", ".."} or Path(user).name != user:
+        raise ValueError("Le nom d'utilisateur ne doit pas contenir de caractères spéciaux.")
 
 
 class KeyStore:
+    """Crée ou ouvre le coffre-fort d'un utilisateur."""
 
-    def __init__(self, user, cle_priv, cle_pub):
-        if not user or user in {".", ".."} or Path(user).name != user:
-            raise ValueError("Le nom d'utilisateur ne doit pas contenir de caractères spéciaux.")
-
+    def __init__(self, user: str) -> None:
+        _valider_utilisateur(user)
         self.user = user
-        self.dossier_cles = Path(__file__).resolve().parent / "cles"
+        self.dossier_cles = DOSSIER_CLES
+        self.cle_privee: RSAPrivateKey | None = None
+        self.cle_publique: RSAPublicKey | None = None
 
-        self.cle_privee = cle_priv
-        self.cle_publique = cle_pub
-
-        if self.existe():
-            self.ouvrir()
-        else:
-            self.creer()
-
-    def existe(self):
+    def existe(self) -> bool:
         chemin_prive = self.dossier_cles / f"{self.user}.key.enc"
         chemin_public = self.dossier_cles / f"{self.user}.pub.pem"
 
-        if chemin_prive.exists() != chemin_public.exists():
+        if chemin_prive.exists() and not chemin_public.exists():
+            raise RuntimeError("Le stockage des clés est incomplet.")
+        if not chemin_prive.exists() and chemin_public.exists():
+            ancien_prive = self.dossier_cles / f"{self.user}.key.pem"
+            if ancien_prive.is_file():
+                return False
             raise RuntimeError("Le stockage des clés est incomplet.")
 
         return chemin_prive.is_file() and chemin_public.is_file()
 
-    def creer_mot_de_passe(self):
+    @staticmethod
+    def creer_mot_de_passe():
         while True:
             mdp1 = getpass.getpass("Entrez un mot de passe : ")
             mdp2 = getpass.getpass("Confirmez le mot de passe : ")
@@ -44,108 +58,134 @@ class KeyStore:
                 print("Les deux mots de passe ne correspondent pas")
             else:
                 return mdp1
-        
-    def creer(self):
+
+    def creer(self,cle_privee: RSAPrivateKey | None = None,cle_publique: RSAPublicKey | None = None):
+        """Crée un coffre neuf, ou chiffre une paire existante lors d'une migration."""
         if self.existe():
             raise FileExistsError("L'utilisateur existe déjà")
-        niveau = int(input("Choisissez un niveau de sécurité (0 - Leger, 1 - Standard, 2 - Renforcé, 3 - Maximum) : "))
+        niveau = int(input("Choisissez un niveau de sécurité ""(0 - Léger, 1 - Standard, 2 - Renforcé, 3 - Maximum) : "))
         profil = obtenir_profil(niveau)
 
-        n = profil["scrypt_n"]
-        r = profil["scrypt_r"]
-        p = profil["scrypt_p"]
+        if cle_privee is None and cle_publique is None:
+            cle_privee, cle_publique = generer_cle_rsa(profil["rsa_bits"])
+        elif cle_privee is None or cle_publique is None:
+            raise ValueError("Il faut fournir les deux clés RSA, ou aucune.")
 
-        mdp = self.creer_mot_de_passe()
+        assert cle_privee is not None and cle_publique is not None
 
-        #formate la clé privée pour pouvoir l'enregistrer en fichier
-        cle_priv_pem = export_pem(self.cle_privee)
+        if not verifier_correspondance_cles(cle_privee, cle_publique):
+            raise ValueError("La clé publique ne correspond pas à la clé privée.")
 
-        #Ajoute des bits aléatoires au mdp, permet plus de securite
+        mot_de_passe = self.creer_mot_de_passe()
+        cle_priv_pem = export_pem(cle_privee)
         sel = secrets.token_bytes(TAILLE_SEL)
         nonce = secrets.token_bytes(TAILLE_NONCE)
 
-        #Transforme un mot de passe en clé crypto
-        cle_aes = deriver_cle(mdp, sel, n, r, p)
+        parametres_scrypt = {"n": profil["scrypt_n"],"r": profil["scrypt_r"],"p": profil["scrypt_p"]}
 
         entete = {
-            "scrypt": {"n": n, "r": r, "p": p},
+            "scrypt": parametres_scrypt,
             "sel": base64.b64encode(sel).decode("ascii"),
             "nonce": base64.b64encode(nonce).decode("ascii"),
         }
+        aad = json.dumps(
+            {"entete": entete, "pseudo": self.user},
+            sort_keys=True,
+            separators=(",", ":")).encode("utf-8")
 
-        aad = json.dumps({"entete": entete, "pseudo": self.user},sort_keys=True,separators=(",", ":"),).encode("utf-8")
+        cle_aes = deriver_cle(
+            mot_de_passe,
+            sel,
+            parametres_scrypt["n"],
+            parametres_scrypt["r"],
+            parametres_scrypt["p"],
+        )
+        _, texte_chiffre = chiffrer_avec_nonce(cle_aes, cle_priv_pem, nonce, aad)
 
-        nonce, texte_chiffre = chiffrer_avec_nonce(cle_aes, cle_priv_pem, nonce, aad)
+        self.dossier_cles.mkdir(parents=True, exist_ok=True)
+        self.cle_privee = cle_privee
+        self.cle_publique = cle_publique
+        self.enregistrer_dans_fic(entete, texte_chiffre, cle_publique)
 
-        self.enregistrer_dans_fic(entete, texte_chiffre)
+    def ouvrir(self, mot_de_passe: str | None = None) -> RSAPrivateKey:
+        """Déverrouille la clé privée et charge la clé publique de l'utilisateur."""
+        if not self.existe():
+            raise FileNotFoundError(f"Aucun coffre-fort trouvé pour {self.user}.")
 
-    def ouvrir(self, mot_de_passe=None):
         chemin = self.dossier_cles / f"{self.user}.key.enc"
-        if not chemin.is_file():
-            raise FileNotFoundError("Aucune clé privée chiffrée trouvée.")
-
-        with open(chemin, "r", encoding="utf-8") as fichier:
-            donnees = json.load(fichier)
-
-        # Vérifier que le fichier correspond bien au pseudo demandé
+        donnees = json.loads(chemin.read_text(encoding="utf-8"))
         if donnees.get("pseudo") != self.user:
             raise ValueError("L'utilisateur du fichier ne correspond pas.")
 
         entete = donnees["entete"]
         parametres = entete["scrypt"]
-
-        # 2. Demander le mot de passe
         if mot_de_passe is None:
-            mot_de_passe = getpass.getpass("Mot de passe : ")
-        # 3. Refaire la dérivation scrypt
+            mot_de_passe = getpass.getpass(f"Mot de passe de {self.user} : ")
+
         sel = base64.b64decode(entete["sel"])
         nonce = base64.b64decode(entete["nonce"])
-
-        cle_aes = deriver_cle(mot_de_passe, sel, parametres["n"], parametres["r"], parametres["p"])
-
-        # Reconstruire exactement le même AAD qu'à la création
-        aad = json.dumps( {"entete": entete, "pseudo": self.user}, sort_keys=True, separators=(",", ":")).encode("utf-8")
-
+        cle_aes = deriver_cle(
+            mot_de_passe,
+            sel,
+            parametres["n"],
+            parametres["r"],
+            parametres["p"],
+        )
+        aad = json.dumps(
+            {"entete": entete, "pseudo": self.user},
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
         texte_chiffre = base64.b64decode(donnees["texte_chiffre"])
 
-        # 4. Déchiffrer et vérifier le tag AES-GCM
         try:
             cle_priv_pem = dechiffrer(cle_aes, nonce, texte_chiffre, aad)
         except InvalidTag:
-            raise ValueError("Mot de passe incorrect ou fichier altéré.") from None
+            raise ValueError("Mot de passe incorrect.") from None
 
-        # Charger la clé privée en mémoire
         cle_privee = charger_cle_privee(cle_priv_pem)
-
-        # Charger la clé publique enregistrée
-        chemin_public = self.dossier_cles / f"{self.user}.pub.pem"
-
-        with open(chemin_public, "rb") as fichier:
-            cle_publique = serialization.load_pem_public_key(fichier.read())
-
-        # Vérifier la correspondance
+        cle_publique = charger_cle_publique(self.user)
         if not verifier_correspondance_cles(cle_privee, cle_publique):
             raise ValueError("La clé publique ne correspond pas à la clé privée.")
 
         self.cle_privee = cle_privee
         self.cle_publique = cle_publique
-
         return cle_privee
 
-    def enregistrer_dans_fic(self, entete, texte_chiffre):
+    def enregistrer_dans_fic(self, entete: dict, texte_chiffre: bytes, cle_publique: RSAPublicKey):
         donnees = {
             "entete": entete,
             "pseudo": self.user,
-            "texte_chiffre": base64.b64encode(texte_chiffre).decode("ascii")
+            "texte_chiffre": base64.b64encode(texte_chiffre).decode("ascii"),
         }
+        chemin_prive = self.dossier_cles / f"{self.user}.key.enc"
+        chemin_prive.write_text(json.dumps(donnees, indent=4),encoding="utf-8")
 
-        with open(f"{self.dossier_cles}/{self.user}.key.enc", "w", encoding="utf-8") as fichier:
-            json.dump(donnees, fichier, indent=4)
+        chemin_public = self.dossier_cles / f"{self.user}.pub.pem"
+        chemin_public.write_bytes(export_pem_public(cle_publique))
 
-        # Exportation et enregistrement de la clé publique
-        cle_pub_pem = export_pem_public(self.cle_publique)
 
-        with open(f"{self.dossier_cles}/{self.user}.pub.pem", "wb") as fichier:
-            fichier.write(cle_pub_pem)
+def charger_cle_publique(user: str) -> RSAPublicKey:
+    """Charge une clé publique locale sans demander le mot de passe du coffre."""
+    coffre = KeyStore(user)
+    chemin = coffre.dossier_cles / f"{user}.pub.pem"
+    if not chemin.is_file():
+        raise FileNotFoundError(
+            f"Aucune clé publique trouvée pour {user}. "
+            f"Créez son identité avec 'python -m src.keystore.main {user}'."
+        )
+    cle_publique = serialization.load_pem_public_key(chemin.read_bytes())
+    if not isinstance(cle_publique, RSAPublicKey):
+        raise ValueError(f"La clé publique de {user} n'est pas une clé RSA.")
+    return cle_publique
 
-        print("Les fichiers ont été enregistrés avec succès.")
+
+def ouvrir_coffre(user: str) -> RSAPrivateKey:
+    """Déverrouille un coffre existant; la création reste une étape explicite."""
+    coffre = KeyStore(user)
+    if not coffre.existe():
+        raise FileNotFoundError(
+            f"Aucun coffre pour {user}. Créez-le avec "
+            f"'python -m src.keystore.main {user}'."
+        )
+    return coffre.ouvrir()

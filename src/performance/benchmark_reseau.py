@@ -1,4 +1,4 @@
-"""Harness de benchmark reseau bout en bout : Alice -> Mallory (relais) -> Bob -> ACK.
+"""Benchmark local Alice -> Mallory -> Bob, avec accusé de réception.
 
 Mesure sur de vrais sockets TCP (127.0.0.1) avec le meme format JSON/Base64 + '\\n'
 que src/network/network_utils.py :
@@ -6,14 +6,14 @@ que src/network/network_utils.py :
 - Tailles RSA : 2048, 3072, 4096 bits
 - Tailles de message variables (ex. 64 o, 1 Ko, 16 Ko)
 - Transport : connexion TCP persistante vs nouvelle connexion TCP par message
-- Metriques : RTT client (moyenne, mediane, p95), temps crypto Alice/Bob,
-  octets reellement transmis sur le fil, debit (msg/s et Ko/s), et cout du handshake B separe.
+- Mesures : latence applicative, temps crypto, trames relayées et handshake B.
 """
 
 from __future__ import annotations
 
 import argparse
 import base64
+import csv
 import json
 import math
 import os
@@ -21,7 +21,7 @@ import socket
 import statistics
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 import matplotlib
 
@@ -49,14 +49,14 @@ class ResultatReseau:
     nb_messages: int
     transport: str
     keygen_ms: float
-    handshake_rtt_ms: float
+    handshake_duree_ms: float
     handshake_octets: int
-    rtt_moy_ms: float
-    rtt_med_ms: float
-    rtt_p95_ms: float
+    latence_e2e_moy_ms: float
+    latence_e2e_med_ms: float
+    latence_e2e_p95_ms: float
     crypto_envoi_moy_ms: float
     crypto_rec_moy_ms: float
-    octets_fil_moy: float
+    octets_reseau_moy_par_msg: float
     debit_msg_s: float
     debit_ko_s: float
 
@@ -67,6 +67,22 @@ def _percentile(valeurs: list[float], p: float) -> float:
     triees = sorted(valeurs)
     idx = min(len(triees) - 1, max(0, math.ceil(p * len(triees)) - 1))
     return triees[idx]
+
+
+def entier_positif(valeur: str) -> int:
+    """Lit un paramètre entier qui doit être supérieur à zéro."""
+    try:
+        nombre = int(valeur)
+    except ValueError as erreur:
+        raise argparse.ArgumentTypeError("Entrez un entier positif.") from erreur
+    if nombre <= 0:
+        raise argparse.ArgumentTypeError("La valeur doit être supérieure à zéro.")
+    return nombre
+
+
+def _octets_sur_les_deux_liaisons(taille_requete: int, taille_reponse: int) -> int:
+    """Compte requête et réponse sur les liaisons Alice–Mallory et Mallory–Bob."""
+    return 2 * (taille_requete + taille_reponse)
 
 
 def _serialiser_trame(obj: dict) -> bytes:
@@ -329,11 +345,11 @@ def executer_scenario(
     mallory.demarrer()
 
     message = "A" * taille_msg
-    rtts_ms: list[float] = []
+    latences_e2e_ms: list[float] = []
     crypto_envois_ms: list[float] = []
     crypto_recs_ms: list[float] = []
-    octets_fil: list[int] = []
-    handshake_rtt_ms = 0.0
+    octets_reseau_par_message: list[int] = []
+    handshake_duree_ms = 0.0
     handshake_octets = 0
 
     sock_p = None
@@ -351,11 +367,15 @@ def executer_scenario(
             hs_alice, _ = session_alice.initier_handshake(alice_priv)
             trame_hs = _serialiser_trame(_handshake_vers_dict(hs_alice, req_id=0))
             rep_hs, taille_rep_hs = _echanger_trame(mallory.port, trame_hs, sock_p, rfile_p)
+            if rep_hs.get("type") != "B_HANDSHAKE" or rep_hs.get("req_id") != 0:
+                raise RuntimeError(f"Réponse de handshake invalide : {rep_hs}")
             session_alice.finaliser_handshake(_dict_vers_handshake(rep_hs), bob_pub)
-            handshake_rtt_ms = (time.perf_counter() - t_hs0) * 1000
-            handshake_octets = len(trame_hs) + taille_rep_hs
+            handshake_duree_ms = (time.perf_counter() - t_hs0) * 1000
+            handshake_octets = _octets_sur_les_deux_liaisons(
+                len(trame_hs), taille_rep_hs
+            )
 
-        # 2. Envoi des N messages avec mesure RTT monotone cote client
+        # La latence inclut chiffrement, transport, traitement par Bob et ACK.
         t_serie_debut = time.perf_counter()
         for compteur in range(1, nb_messages + 1):
             t_msg0 = time.perf_counter()
@@ -379,16 +399,22 @@ def executer_scenario(
                 trame = _serialiser_trame(_paquet_b_vers_dict(paquet_b, req_id=compteur))
                 crypto_env = float(m_env["temps_aes_ms"])
 
-            rep, _ = _echanger_trame(mallory.port, trame, sock_p, rfile_p)
-            rtt_ms = (time.perf_counter() - t_msg0) * 1000
+            rep, taille_rep = _echanger_trame(mallory.port, trame, sock_p, rfile_p)
+            latence_e2e_ms = (time.perf_counter() - t_msg0) * 1000
 
-            if not rep.get("ok") or rep.get("req_id") != compteur:
+            if (
+                rep.get("type") != "ACK"
+                or not rep.get("ok")
+                or rep.get("req_id") != compteur
+            ):
                 raise RuntimeError(f"ACK invalide recu pour req_id={compteur} : {rep}")
 
-            rtts_ms.append(rtt_ms)
+            latences_e2e_ms.append(latence_e2e_ms)
             crypto_envois_ms.append(crypto_env)
             crypto_recs_ms.append(float(rep.get("crypto_rec_ms", 0.0)))
-            octets_fil.append(len(trame))
+            octets_reseau_par_message.append(
+                _octets_sur_les_deux_liaisons(len(trame), taille_rep)
+            )
 
         duree_serie_s = max(time.perf_counter() - t_serie_debut, 1e-9)
     finally:
@@ -406,31 +432,36 @@ def executer_scenario(
         nb_messages=nb_messages,
         transport=transport,
         keygen_ms=round(keygen_ms, 2),
-        handshake_rtt_ms=round(handshake_rtt_ms, 3),
+        handshake_duree_ms=round(handshake_duree_ms, 3),
         handshake_octets=handshake_octets,
-        rtt_moy_ms=round(statistics.mean(rtts_ms), 3),
-        rtt_med_ms=round(statistics.median(rtts_ms), 3),
-        rtt_p95_ms=round(_percentile(rtts_ms, 0.95), 3),
+        latence_e2e_moy_ms=round(statistics.mean(latences_e2e_ms), 3),
+        latence_e2e_med_ms=round(statistics.median(latences_e2e_ms), 3),
+        latence_e2e_p95_ms=round(_percentile(latences_e2e_ms, 0.95), 3),
         crypto_envoi_moy_ms=round(statistics.mean(crypto_envois_ms), 3),
         crypto_rec_moy_ms=round(statistics.mean(crypto_recs_ms), 3),
-        octets_fil_moy=round(statistics.mean(octets_fil), 1),
+        octets_reseau_moy_par_msg=round(
+            statistics.mean(octets_reseau_par_message), 1
+        ),
         debit_msg_s=round(nb_messages / duree_serie_s, 1),
-        debit_ko_s=round((sum(octets_fil) / 1024.0) / duree_serie_s, 1),
+        debit_ko_s=round(
+            (sum(octets_reseau_par_message) / 1024.0) / duree_serie_s, 1
+        ),
     )
 
 
 def afficher_tableau(resultats: list[ResultatReseau]) -> None:
     print(
         f"\n{'Mode':<4} | {'RSA':>4} | {'Msg(o)':>6} | {'Transport':<11} | "
-        f"{'HS(ms)':>7} | {'HS(o)':>6} | {'RTT moy':>8} | {'med':>7} | {'p95':>7} | "
-        f"{'Fil(o)':>7} | {'msg/s':>7} | {'Ko/s':>7}"
+        f"{'HS(ms)':>7} | {'HS(o)':>6} | {'E2E moy':>8} | {'med':>7} | {'p95':>7} | "
+        f"{'Réseau(o/msg)':>13} | {'msg/s':>7} | {'Ko/s':>7}"
     )
     print("-" * 116)
     for r in resultats:
         print(
             f"{r.mode:<4} | {r.taille_rsa:>4} | {r.taille_msg:>6} | {r.transport:<11} | "
-            f"{r.handshake_rtt_ms:>7.2f} | {r.handshake_octets:>6} | {r.rtt_moy_ms:>8.2f} | "
-            f"{r.rtt_med_ms:>7.2f} | {r.rtt_p95_ms:>7.2f} | {r.octets_fil_moy:>7.0f} | "
+            f"{r.handshake_duree_ms:>7.2f} | {r.handshake_octets:>6} | "
+            f"{r.latence_e2e_moy_ms:>8.2f} | {r.latence_e2e_med_ms:>7.2f} | "
+            f"{r.latence_e2e_p95_ms:>7.2f} | {r.octets_reseau_moy_par_msg:>13.0f} | "
             f"{r.debit_msg_s:>7.1f} | {r.debit_ko_s:>7.1f}"
         )
 
@@ -443,34 +474,60 @@ def generer_graphiques(resultats: list[ResultatReseau], dossier: str = DOSSIER_S
     ref_rows = [r for r in resultats if r.taille_msg == taille_ref and r.transport == transport_ref]
     labels = [f"Mode {r.mode}\nRSA-{r.taille_rsa}" for r in ref_rows]
 
-    # 1. RTT bout en bout (moyenne, mediane, p95)
+    # 1. Latence applicative, de la préparation du message à la réception de l'ACK.
     if ref_rows:
         fig, ax = plt.subplots(figsize=(9, 4.8))
         x = list(range(len(ref_rows)))
         w = 0.25
-        ax.bar([i - w for i in x], [r.rtt_moy_ms for r in ref_rows], width=w, label="Moyenne", color="#4C78A8")
-        ax.bar(x, [r.rtt_med_ms for r in ref_rows], width=w, label="Médiane", color="#54A24B")
-        ax.bar([i + w for i in x], [r.rtt_p95_ms for r in ref_rows], width=w, label="p95", color="#E45756")
+        ax.bar(
+            [i - w for i in x],
+            [r.latence_e2e_moy_ms for r in ref_rows],
+            width=w,
+            label="Moyenne",
+            color="#4C78A8",
+        )
+        ax.bar(
+            x,
+            [r.latence_e2e_med_ms for r in ref_rows],
+            width=w,
+            label="Médiane",
+            color="#54A24B",
+        )
+        ax.bar(
+            [i + w for i in x],
+            [r.latence_e2e_p95_ms for r in ref_rows],
+            width=w,
+            label="p95",
+            color="#E45756",
+        )
         ax.set_xticks(x)
         ax.set_xticklabels(labels)
-        ax.set_ylabel("RTT applicatif client (ms)")
-        ax.set_title(f"RTT bout en bout Alice -> Mallory -> Bob -> ACK ({taille_ref} o, {transport_ref})")
+        ax.set_ylabel("Latence applicative (ms)")
+        ax.set_title(
+            f"Latence de la préparation à l'ACK ({taille_ref} o, {transport_ref})"
+        )
         ax.legend()
         ax.grid(axis="y", linestyle="--", alpha=0.4)
         fig.tight_layout()
-        fig.savefig(os.path.join(dossier, "01_rtt_bout_en_bout.png"), dpi=150)
+        fig.savefig(os.path.join(dossier, "01_latence_e2e.png"), dpi=150)
         plt.close(fig)
 
-    # 2. Octets reellement transmis sur le fil (comparable JSON/Base64 + '\n')
+    # 2. Trames applicatives relayées sur les deux liaisons, ACK compris.
     if ref_rows:
         fig, ax = plt.subplots(figsize=(9, 4.8))
         couleurs = ["#4C78A8" if r.mode == "A" else "#54A24B" for r in ref_rows]
-        barres = ax.bar(labels, [r.octets_fil_moy for r in ref_rows], color=couleurs)
-        ax.set_ylabel("Octets sur le fil (JSON/Base64 + \\n)")
-        ax.set_title(f"Taille réelle des paquets réseau (message de {taille_ref} o)")
+        barres = ax.bar(
+            labels,
+            [r.octets_reseau_moy_par_msg for r in ref_rows],
+            color=couleurs,
+        )
+        ax.set_ylabel("Octets applicatifs par message (deux liaisons)")
+        ax.set_title(
+            f"Trames relayées et ACK, hors en-têtes TCP/IP ({taille_ref} o)"
+        )
         ax.grid(axis="y", linestyle="--", alpha=0.4)
         for barre, r in zip(barres, ref_rows):
-            note = f"{int(r.octets_fil_moy)} o"
+            note = f"{int(r.octets_reseau_moy_par_msg)} o"
             if r.mode == "B":
                 note += f"\n(HS: {r.handshake_octets} o)"
             ax.text(barre.get_x() + barre.get_width() / 2, barre.get_height(), note, ha="center", va="bottom", fontsize=8)
@@ -485,19 +542,33 @@ def generer_graphiques(resultats: list[ResultatReseau], dossier: str = DOSSIER_S
         lbl_b = [f"RSA-{r.taille_rsa}" for r in rows_b]
         x = list(range(len(rows_b)))
         w = 0.32
-        ax.bar([i - w / 2 for i in x], [r.handshake_rtt_ms for r in rows_b], width=w, label="Handshake initial (1x)", color="#F58518")
-        ax.bar([i + w / 2 for i in x], [r.rtt_moy_ms for r in rows_b], width=w, label="Message récurrent (RTT moy)", color="#54A24B")
+        ax.bar(
+            [i - w / 2 for i in x],
+            [r.handshake_duree_ms for r in rows_b],
+            width=w,
+            label="Handshake initial (une fois)",
+            color="#F58518",
+        )
+        ax.bar(
+            [i + w / 2 for i in x],
+            [r.latence_e2e_moy_ms for r in rows_b],
+            width=w,
+            label="Message récurrent (latence moyenne)",
+            color="#54A24B",
+        )
         ax.set_xticks(x)
         ax.set_xticklabels(lbl_b)
-        ax.set_ylabel("Temps (ms)")
-        ax.set_title(f"Mode B : coût du handshake vs coût récurrent ({transport_ref})")
+        ax.set_ylabel("Durée applicative (ms)")
+        ax.set_title(
+            f"Mode B : handshake et message récurrent ({transport_ref}; une unité chacun)"
+        )
         ax.legend()
         ax.grid(axis="y", linestyle="--", alpha=0.4)
         fig.tight_layout()
         fig.savefig(os.path.join(dossier, "03_handshake_vs_recurrent.png"), dpi=150)
         plt.close(fig)
 
-    # 4. Impact de la taille du message sur le RTT (RSA-2048, transport_ref)
+    # 4. Impact de la taille du message sur la latence (RSA de référence).
     tailles_distinctes = sorted({r.taille_msg for r in resultats})
     if len(tailles_distinctes) > 1:
         rsa_ref = min(r.taille_rsa for r in resultats)
@@ -508,11 +579,17 @@ def generer_graphiques(resultats: list[ResultatReseau], dossier: str = DOSSIER_S
                 key=lambda r: r.taille_msg,
             )
             if pts:
-                ax.plot([p.taille_msg for p in pts], [p.rtt_moy_ms for p in pts], marker="o", label=f"Mode {mode} (RSA-{rsa_ref})", color=couleur)
+                ax.plot(
+                    [p.taille_msg for p in pts],
+                    [p.latence_e2e_moy_ms for p in pts],
+                    marker="o",
+                    label=f"Mode {mode} (RSA-{rsa_ref})",
+                    color=couleur,
+                )
         ax.set_xscale("log", base=2)
         ax.set_xlabel("Taille du message (octets, échelle log2)")
-        ax.set_ylabel("RTT moyen (ms)")
-        ax.set_title(f"Impact de la taille du message sur le RTT ({transport_ref})")
+        ax.set_ylabel("Latence applicative moyenne (ms)")
+        ax.set_title(f"Impact de la taille du message sur la latence ({transport_ref})")
         ax.legend()
         ax.grid(True, linestyle="--", alpha=0.4)
         fig.tight_layout()
@@ -520,30 +597,60 @@ def generer_graphiques(resultats: list[ResultatReseau], dossier: str = DOSSIER_S
         plt.close(fig)
 
 
+def enregistrer_csv(resultats: list[ResultatReseau], dossier: str = DOSSIER_SORTIE) -> str:
+    """Conserve les mesures brutes affichées dans le tableau."""
+    os.makedirs(dossier, exist_ok=True)
+    chemin = os.path.join(dossier, "resultats_reseau.csv")
+    with open(chemin, "w", newline="", encoding="utf-8") as fichier:
+        colonnes = list(asdict(resultats[0]).keys())
+        writer = csv.DictWriter(fichier, fieldnames=colonnes)
+        writer.writeheader()
+        writer.writerows(asdict(resultat) for resultat in resultats)
+    return chemin
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Benchmark reseau Alice -> Mallory -> Bob -> ACK")
     parser.add_argument("--modes", nargs="+", choices=["A", "B"], default=["A", "B"])
     parser.add_argument("--rsa", nargs="+", type=int, choices=[2048, 3072, 4096], default=[2048, 3072, 4096])
-    parser.add_argument("--tailles-msg", nargs="+", type=int, default=[64, 1024, 16384])
-    parser.add_argument("--nb-messages", type=int, default=20)
+    parser.add_argument("--tailles-msg", nargs="+", type=entier_positif, default=[64, 1024, 16384])
+    parser.add_argument("--nb-messages", type=entier_positif, default=100)
     parser.add_argument("--transport", choices=["persistante", "par_message", "les_deux"], default="les_deux")
+    parser.add_argument(
+        "--matrice-complete",
+        action="store_true",
+        help="Teste toutes les combinaisons mode, RSA et taille de message.",
+    )
     args = parser.parse_args()
 
     transports = ["persistante", "par_message"] if args.transport == "les_deux" else [args.transport]
     resultats: list[ResultatReseau] = []
+    taille_reference = min(args.tailles_msg)
+    rsa_reference = min(args.rsa)
+
+    if not args.matrice_complete:
+        print(
+            f"Matrice réduite : toutes les clés RSA pour {taille_reference} o, "
+            f"puis toutes les tailles de message avec RSA-{rsa_reference}."
+        )
 
     for transport in transports:
         for taille_msg in args.tailles_msg:
             for mode in args.modes:
                 for taille_rsa in args.rsa:
-                    # Evite de repeter 3072/4096 sur toutes les tailles de message si plusieurs tailles
-                    if taille_msg != args.tailles_msg[0] and taille_rsa != args.rsa[0]:
+                    if (
+                        not args.matrice_complete
+                        and taille_msg != taille_reference
+                        and taille_rsa != rsa_reference
+                    ):
                         continue
                     res = executer_scenario(mode, taille_rsa, taille_msg, args.nb_messages, transport)
                     resultats.append(res)
 
     afficher_tableau(resultats)
+    chemin_csv = enregistrer_csv(resultats)
     generer_graphiques(resultats)
+    print(f"\nMesures CSV enregistrées dans : {chemin_csv}")
     print(f"\nGraphiques reseau enregistres dans : {DOSSIER_SORTIE}/")
 
 

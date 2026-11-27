@@ -1,27 +1,19 @@
 """Client Alice : crée un paquet et l'envoie à Mallory."""
 
 import socket
-from pathlib import Path
-
-from cryptography.hazmat.primitives import serialization
 
 from src.network.network_utils import envoyer, paquet_vers_dict
 from src.protocol.mode_a import creer_message
-
-
-DOSSIER_CLES = Path(__file__).resolve().parents[1] / "keystore" / "cles"
+from src.keystore.keystore import charger_cle_publique, ouvrir_coffre
 
 
 def main():
-    cle_alice = DOSSIER_CLES / "alice.key.pem"
-    cle_bob = DOSSIER_CLES / "bob.pub.pem"
-
-    if not cle_alice.exists() or not cle_bob.exists():
-        print("ERREUR : lancez d'abord server.py pour créer les clés.")
+    try:
+        cle_privee_alice = ouvrir_coffre("Alice")
+        cle_publique_bob = charger_cle_publique("Bob")
+    except (FileNotFoundError, RuntimeError, ValueError) as erreur:
+        print(f"Impossible d'ouvrir les identités réseau : {erreur}")
         return
-
-    cle_privee_alice = serialization.load_pem_private_key(cle_alice.read_bytes(), password=None)
-    cle_publique_bob = serialization.load_pem_public_key(cle_bob.read_bytes())
 
     texte = input("Message d'Alice pour Bob : ").strip()
     if not texte:

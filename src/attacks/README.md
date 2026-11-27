@@ -52,7 +52,7 @@ conservé uniquement en mémoire et n'est pas enregistré sur disque.
 
 ### 3. Signer avec une autre clé
 
-La fonction `demonstrer_usurpation` signe le paquet avec la clé privée d'un
+La fonction `demontrer_usurpation` signe le paquet avec la clé privée d'un
 attaquant, puis demande au destinataire de vérifier cette signature avec la
 clé publique attendue de l'expéditeur. La signature doit être rejetée.
 
@@ -62,7 +62,7 @@ durable des clés publiques.
 
 ### 4. Compromettre plus tard la clé RSA du destinataire
 
-La fonction `demonstrer_compromission_cle` récupère la clé AES du paquet avec
+La fonction `demontrer_compromission_cle` récupère la clé AES du paquet avec
 la clé privée RSA du destinataire, puis déchiffre le message. Cela illustre la
 limite du mode A : une personne qui aurait gardé le paquet et obtiendrait plus
 tard cette clé privée pourrait retrouver le message.

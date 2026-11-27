@@ -1,6 +1,6 @@
 """Lance les démonstrations d'attaques sur un paquet local."""
 
-from src.attacks.attaques_demo import demonstrer_compromission_cle, falsification, demontrer_rejeu, demonstrer_usurpation
+from src.attacks.attaques_demo import demontrer_compromission_cle, falsification, demontrer_rejeu, demontrer_usurpation
 from src.crypto_core.rsa import generer_cle_rsa
 from src.protocol.mode_a import creer_message
 
@@ -24,8 +24,8 @@ def main() -> None:
 
     falsification(paquet, cle_privee_destinataire, cle_publique_expediteur)
     demontrer_rejeu(paquet, cle_privee_destinataire, cle_publique_expediteur)
-    demonstrer_usurpation(paquet, cle_privee_destinataire, cle_privee_attaquant, cle_publique_expediteur)
-    demonstrer_compromission_cle(paquet, cle_privee_destinataire)
+    demontrer_usurpation(paquet, cle_privee_destinataire, cle_privee_attaquant, cle_publique_expediteur)
+    demontrer_compromission_cle(paquet, cle_privee_destinataire)
 
 
 if __name__ == "__main__":

@@ -82,7 +82,7 @@ def demontrer_rejeu(paquet: Paquet, cle_privee_destinataire, cle_publique_expedi
     print(f"Après redémarrage simulé, le paquet est accepté : {texte}")
 
 
-def demonstrer_usurpation(paquet: Paquet, cle_privee_destinataire, cle_privee_attaquant, cle_publique_expediteur_attendu) :
+def demontrer_usurpation(paquet: Paquet, cle_privee_destinataire, cle_privee_attaquant, cle_publique_expediteur_attendu) :
     """Signe avec une autre clé, puis vérifie avec la clé attendue."""
     print("\n3. Usurpation d'identité")
 
@@ -100,7 +100,7 @@ def demonstrer_usurpation(paquet: Paquet, cle_privee_destinataire, cle_privee_at
         print("ERREUR : la signature de l'autre clé a été acceptée.")
 
 
-def demonstrer_compromission_cle(paquet: Paquet,cle_privee_destinataire) :
+def demontrer_compromission_cle(paquet: Paquet,cle_privee_destinataire) :
     """Déchiffre un ancien paquet si la clé RSA du destinataire est compromise."""
     print("\n4. Compromission ultérieure de la clé RSA")
 

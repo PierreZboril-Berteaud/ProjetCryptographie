@@ -11,6 +11,3 @@ cle = generer_cle_aes()
 nonce, chiffre = chiffrer(cle, b"bonjour", b"expediteur=sender")
 texte = dechiffrer(cle, nonce, chiffre, b"expediteur=sender")
 ```
-
-Les fonctions ne gerent pas le reseau. Elles sont appelees par
-`src/protocol/mode_a.py`.

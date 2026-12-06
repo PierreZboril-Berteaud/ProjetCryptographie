@@ -31,9 +31,7 @@ def signer_paquet_avec_nouvelle_cle(paquet: Paquet) -> Paquet:
     return paquet_forge
 
 
-def dechiffrer_avec_cle_compromise(
-    paquet: Paquet, cle_privee_destinataire
-) -> str:
+def dechiffrer_avec_cle_compromise(paquet: Paquet, cle_privee_destinataire) -> str:
     """Déchiffre un paquet avec la clé privée compromise du destinataire."""
     cle_aes = dechiffrer_cle(cle_privee_destinataire, paquet.cle_session_chiffree)
     texte = dechiffrer(cle_aes, paquet.nonce, paquet.texte_chiffre)

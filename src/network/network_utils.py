@@ -27,11 +27,7 @@ def paquet_vers_dict(paquet):
         "compteur": paquet.compteur,
         "horodatage": paquet.horodatage,
         "nonce": base64.b64encode(paquet.nonce).decode("ascii"),
-        "cle_session_chiffree": base64.b64encode(
-            paquet.cle_session_chiffree
-        ).decode("ascii"),
-        "texte_chiffre": base64.b64encode(
-            paquet.texte_chiffre
-        ).decode("ascii"),
+        "cle_session_chiffree": base64.b64encode(paquet.cle_session_chiffree).decode("ascii"),
+        "texte_chiffre": base64.b64encode(paquet.texte_chiffre).decode("ascii"),
         "signature": base64.b64encode(paquet.signature).decode("ascii"),
     }

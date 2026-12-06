@@ -12,9 +12,7 @@ class ProtectionRejeu:
         cle_conversation = (expediteur, destinataire)
         dernier = self._derniers_compteurs.get(cle_conversation, 0)
         if compteur <= dernier:
-            raise ValueError(
-                f"Rejeu refuse: compteur {compteur}, dernier compteur accepte {dernier}."
-            )
+            raise ValueError(f"Rejeu refuse: compteur {compteur}, dernier compteur accepte {dernier}.")
 
     def enregistrer(self, expediteur: str, destinataire: str, compteur: int) -> None:
         """Enregistre le compteur apres validation complete du message."""

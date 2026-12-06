@@ -88,18 +88,9 @@ class KeyStore:
             "sel": base64.b64encode(sel).decode("ascii"),
             "nonce": base64.b64encode(nonce).decode("ascii"),
         }
-        aad = json.dumps(
-            {"entete": entete, "pseudo": self.user},
-            sort_keys=True,
-            separators=(",", ":")).encode("utf-8")
+        aad = json.dumps({"entete": entete, "pseudo": self.user}, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
-        cle_aes = deriver_cle(
-            mot_de_passe,
-            sel,
-            parametres_scrypt["n"],
-            parametres_scrypt["r"],
-            parametres_scrypt["p"],
-        )
+        cle_aes = deriver_cle(mot_de_passe, sel, parametres_scrypt["n"], parametres_scrypt["r"], parametres_scrypt["p"],)
         _, texte_chiffre = chiffrer_avec_nonce(cle_aes, cle_priv_pem, nonce, aad)
 
         self.dossier_cles.mkdir(parents=True, exist_ok=True)
@@ -124,18 +115,8 @@ class KeyStore:
 
         sel = base64.b64decode(entete["sel"])
         nonce = base64.b64decode(entete["nonce"])
-        cle_aes = deriver_cle(
-            mot_de_passe,
-            sel,
-            parametres["n"],
-            parametres["r"],
-            parametres["p"],
-        )
-        aad = json.dumps(
-            {"entete": entete, "pseudo": self.user},
-            sort_keys=True,
-            separators=(",", ":"),
-        ).encode("utf-8")
+        cle_aes = deriver_cle(mot_de_passe, sel, parametres["n"], parametres["r"], parametres["p"],)
+        aad = json.dumps({"entete": entete, "pseudo": self.user}, sort_keys=True, separators=(",", ":"),).encode("utf-8")
         texte_chiffre = base64.b64decode(donnees["texte_chiffre"])
 
         try:
@@ -170,10 +151,7 @@ def charger_cle_publique(user: str) -> RSAPublicKey:
     coffre = KeyStore(user)
     chemin = coffre.dossier_cles / f"{user}.pub.pem"
     if not chemin.is_file():
-        raise FileNotFoundError(
-            f"Aucune clé publique trouvée pour {user}. "
-            f"Créez son identité avec 'python -m src.keystore.main {user}'."
-        )
+        raise FileNotFoundError(f"Aucune clé publique trouvée pour {user}. " f"Créez son identité avec 'python -m src.keystore.main {user}'.")
     cle_publique = serialization.load_pem_public_key(chemin.read_bytes())
     if not isinstance(cle_publique, RSAPublicKey):
         raise ValueError(f"La clé publique de {user} n'est pas une clé RSA.")
@@ -184,8 +162,5 @@ def ouvrir_coffre(user: str) -> RSAPrivateKey:
     """Déverrouille un coffre existant; la création reste une étape explicite."""
     coffre = KeyStore(user)
     if not coffre.existe():
-        raise FileNotFoundError(
-            f"Aucun coffre pour {user}. Créez-le avec "
-            f"'python -m src.keystore.main {user}'."
-        )
+        raise FileNotFoundError(f"Aucun coffre pour {user}. Créez-le avec " f"'python -m src.keystore.main {user}'.")
     return coffre.ouvrir()

@@ -46,14 +46,7 @@ def _executer_mode_a(
             break
 
         compteur += 1
-        paquet, metriques_envoi = creer_message_avec_metriques(
-            expediteur,
-            destinataire,
-            texte,
-            compteur=compteur,
-            cle_privee_expediteur=cle_priv_exp,
-            cle_publique_destinataire=cle_pub_dest,
-        )
+        paquet, metriques_envoi = creer_message_avec_metriques(expediteur, destinataire, texte, compteur=compteur, cle_privee_expediteur=cle_priv_exp, cle_publique_destinataire=cle_pub_dest,)
         dernier_paquet = paquet
 
         paquet_affiche = {
@@ -69,23 +62,13 @@ def _executer_mode_a(
         print("\nPaquet transmis (chiffre) :")
         print(json.dumps(paquet_affiche, indent=2, sort_keys=True))
 
-        texte_recu, metriques_rec = lire_message_avec_metriques(
-            paquet,
-            destinataire,
-            cle_priv_dest,
-            cle_pub_exp,
-            protection,
-        )
+        texte_recu, metriques_rec = lire_message_avec_metriques(paquet, destinataire, cle_priv_dest, cle_pub_exp, protection,)
         print(f"\n{destinataire} a recu : {texte_recu}")
 
         metriques_message = {
             "etape": f"message #{compteur}",
-            "temps_aes_ms": round(
-                float(metriques_envoi["temps_aes_ms"]) + float(metriques_rec["temps_aes_ms"]), 4
-            ),
-            "temps_rsa_oaep_ms": round(
-                float(metriques_envoi["temps_rsa_oaep_ms"]) + float(metriques_rec["temps_rsa_oaep_ms"]), 4
-            ),
+            "temps_aes_ms": round(float(metriques_envoi["temps_aes_ms"]) + float(metriques_rec["temps_aes_ms"]), 4),
+            "temps_rsa_oaep_ms": round(float(metriques_envoi["temps_rsa_oaep_ms"]) + float(metriques_rec["temps_rsa_oaep_ms"]), 4),
             "temps_signature_ms": metriques_envoi["temps_signature_ms"],
             "temps_verification_ms": metriques_rec["temps_verification_ms"],
             "taille_paquet_octets": metriques_envoi["taille_paquet_octets"],
@@ -94,13 +77,7 @@ def _executer_mode_a(
 
     if dernier_paquet is not None:
         try:
-            lire_message_avec_metriques(
-                dernier_paquet,
-                destinataire,
-                cle_priv_dest,
-                cle_pub_exp,
-                protection,
-            )
+            lire_message_avec_metriques(dernier_paquet, destinataire, cle_priv_dest, cle_pub_exp, protection,)
         except ValueError as erreur:
             print(f"\n[Anti-rejeu] Rejeu du dernier paquet refuse : {erreur}")
 
@@ -124,33 +101,15 @@ def _executer_mode_b(
     hs_exp, m_exp_init = session_exp.initier_handshake(cle_priv_exp)
     hs_dest, m_dest_init = session_dest.initier_handshake(cle_priv_dest)
 
-    m_dest_fin = session_dest.finaliser_handshake(
-        MessageHandshake.depuis_octets(hs_exp.vers_octets()),
-        cle_pub_exp,
-    )
-    m_exp_fin = session_exp.finaliser_handshake(
-        MessageHandshake.depuis_octets(hs_dest.vers_octets()),
-        cle_pub_dest,
-    )
+    m_dest_fin = session_dest.finaliser_handshake(MessageHandshake.depuis_octets(hs_exp.vers_octets()), cle_pub_exp,)
+    m_exp_fin = session_exp.finaliser_handshake(MessageHandshake.depuis_octets(hs_dest.vers_octets()), cle_pub_dest,)
 
     metriques_hs = {
         "etape": "handshake_mutuel",
         "temps_aes_ms": 0.0,
-        "temps_ecdhe_ms": round(
-            float(m_exp_init["temps_ecdhe_ms"])
-            + float(m_dest_init["temps_ecdhe_ms"])
-            + float(m_exp_fin["temps_ecdhe_ms"])
-            + float(m_dest_fin["temps_ecdhe_ms"]),
-            4,
-        ),
-        "temps_signature_ms": round(
-            float(m_exp_init["temps_signature_ms"]) + float(m_dest_init["temps_signature_ms"]),
-            4,
-        ),
-        "temps_verification_ms": round(
-            float(m_exp_fin["temps_verification_ms"]) + float(m_dest_fin["temps_verification_ms"]),
-            4,
-        ),
+        "temps_ecdhe_ms": round(float(m_exp_init["temps_ecdhe_ms"]) + float(m_dest_init["temps_ecdhe_ms"]) + float(m_exp_fin["temps_ecdhe_ms"]) + float(m_dest_fin["temps_ecdhe_ms"]), 4,),
+        "temps_signature_ms": round(float(m_exp_init["temps_signature_ms"]) + float(m_dest_init["temps_signature_ms"]), 4,),
+        "temps_verification_ms": round(float(m_exp_fin["temps_verification_ms"]) + float(m_dest_fin["temps_verification_ms"]), 4,),
         "taille_paquet_octets": int(m_exp_init["taille_paquet_octets"]) + int(m_dest_init["taille_paquet_octets"]),
     }
     print("Cle de session AES-256 derivee (cles privees ephemeres deja detruites).")
@@ -178,9 +137,7 @@ def _executer_mode_b(
 
         metriques_message = {
             "etape": f"message #{compteur}",
-            "temps_aes_ms": round(
-                float(metriques_envoi["temps_aes_ms"]) + float(metriques_rec["temps_aes_ms"]), 4
-            ),
+            "temps_aes_ms": round(float(metriques_envoi["temps_aes_ms"]) + float(metriques_rec["temps_aes_ms"]), 4),
             "temps_signature_ms": 0.0,
             "temps_verification_ms": 0.0,
             "taille_paquet_octets": metriques_envoi["taille_paquet_octets"],
@@ -214,15 +171,9 @@ def main() -> None:
     cle_priv_dest, cle_pub_dest = generer_cle_rsa(taille_rsa)
 
     if mode == "A":
-        _executer_mode_a(
-            expediteur, destinataire, taille_rsa,
-            cle_priv_exp, cle_pub_exp, cle_priv_dest, cle_pub_dest,
-        )
+        _executer_mode_a(expediteur, destinataire, taille_rsa, cle_priv_exp, cle_pub_exp, cle_priv_dest, cle_pub_dest,)
     else:
-        _executer_mode_b(
-            expediteur, destinataire, taille_rsa,
-            cle_priv_exp, cle_pub_exp, cle_priv_dest, cle_pub_dest,
-        )
+        _executer_mode_b(expediteur, destinataire, taille_rsa, cle_priv_exp, cle_pub_exp, cle_priv_dest, cle_pub_dest,)
 
 
 if __name__ == "__main__":

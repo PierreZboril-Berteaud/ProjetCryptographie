@@ -110,31 +110,13 @@ def mesurer_mode_a(taille_rsa: int, nb_messages: int, message: str) -> ResultatB
         cle_chiffree = chiffrer_cle(bob_pub, cle_session)
         t_oaep_env = (time.perf_counter() - t1) * 1000
 
-        paquet_sans_sig = Paquet(
-            expediteur="Alice",
-            destinataire="Bob",
-            compteur=compteur,
-            horodatage=horodatage,
-            nonce=nonce,
-            cle_session_chiffree=cle_chiffree,
-            texte_chiffre=texte_chiffre,
-            signature=b"",
-        )
+        paquet_sans_sig = Paquet(expediteur="Alice", destinataire="Bob", compteur=compteur, horodatage=horodatage, nonce=nonce, cle_session_chiffree=cle_chiffree, texte_chiffre=texte_chiffre, signature=b"",)
 
         t2 = time.perf_counter()
         sig = signer(alice_priv, paquet_sans_sig.donnees_a_signer())
         t_sig = (time.perf_counter() - t2) * 1000
 
-        paquet = Paquet(
-            expediteur="Alice",
-            destinataire="Bob",
-            compteur=compteur,
-            horodatage=horodatage,
-            nonce=nonce,
-            cle_session_chiffree=cle_chiffree,
-            texte_chiffre=texte_chiffre,
-            signature=sig,
-        )
+        paquet = Paquet(expediteur="Alice", destinataire="Bob", compteur=compteur, horodatage=horodatage, nonce=nonce, cle_session_chiffree=cle_chiffree, texte_chiffre=texte_chiffre, signature=sig,)
         tailles.append(_taille_fil_mode_a(paquet, compteur))
 
         t3 = time.perf_counter()
@@ -163,20 +145,7 @@ def mesurer_mode_a(taille_rsa: int, nb_messages: int, message: str) -> ResultatB
         temps_verif.append(t_verif)
         latences.append(aes_msg + oaep_msg + t_sig + t_verif)
 
-    return ResultatBenchmark(
-        label=f"Mode A\nRSA-{taille_rsa}",
-        mode="A",
-        taille_rsa=taille_rsa,
-        keygen_ms=round(keygen_ms, 2),
-        aes_ms=statistics.mean(temps_aes),
-        echange_cle_ms=statistics.mean(temps_oaep),
-        signature_ms=statistics.mean(temps_sig),
-        verification_ms=statistics.mean(temps_verif),
-        latence_moy_ms=statistics.mean(latences),
-        latence_med_ms=statistics.median(latences),
-        latence_p95_ms=_percentile(latences, 0.95),
-        taille_paquet_octets=statistics.mean(tailles),
-    )
+    return ResultatBenchmark(label=f"Mode A\nRSA-{taille_rsa}", mode="A", taille_rsa=taille_rsa, keygen_ms=round(keygen_ms, 2), aes_ms=statistics.mean(temps_aes), echange_cle_ms=statistics.mean(temps_oaep), signature_ms=statistics.mean(temps_sig), verification_ms=statistics.mean(temps_verif), latence_moy_ms=statistics.mean(latences), latence_med_ms=statistics.median(latences), latence_p95_ms=_percentile(latences, 0.95), taille_paquet_octets=statistics.mean(tailles),)
 
 
 def mesurer_mode_b(taille_rsa: int, nb_messages: int, message: str) -> ResultatBenchmark:
@@ -208,9 +177,7 @@ def mesurer_mode_b(taille_rsa: int, nb_messages: int, message: str) -> ResultatB
         + float(m_a_fin["temps_verification_ms"])
         + float(m_b_fin["temps_verification_ms"])
     )
-    handshake_octets = _taille_fil_mode_b(
-        octets_hs_a, "B_HANDSHAKE", 0
-    ) + _taille_fil_mode_b(octets_hs_b, "B_HANDSHAKE", 0)
+    handshake_octets = _taille_fil_mode_b(octets_hs_a, "B_HANDSHAKE", 0) + _taille_fil_mode_b(octets_hs_b, "B_HANDSHAKE", 0)
 
     # 2. Cout recurrent par message (AES-256-GCM uniquement)
     latences: list[float] = []
@@ -226,22 +193,7 @@ def mesurer_mode_b(taille_rsa: int, nb_messages: int, message: str) -> ResultatB
     alice.fermer_session()
     bob.fermer_session()
 
-    return ResultatBenchmark(
-        label=f"Mode B\nRSA-{taille_rsa}",
-        mode="B",
-        taille_rsa=taille_rsa,
-        keygen_ms=round(keygen_ms, 2),
-        aes_ms=statistics.mean(latences),
-        echange_cle_ms=0.0,
-        signature_ms=0.0,
-        verification_ms=0.0,
-        latence_moy_ms=statistics.mean(latences),
-        latence_med_ms=statistics.median(latences),
-        latence_p95_ms=_percentile(latences, 0.95),
-        taille_paquet_octets=statistics.mean(tailles),
-        handshake_ms=handshake_ms,
-        handshake_octets=handshake_octets,
-    )
+    return ResultatBenchmark(label=f"Mode B\nRSA-{taille_rsa}", mode="B", taille_rsa=taille_rsa, keygen_ms=round(keygen_ms, 2), aes_ms=statistics.mean(latences), echange_cle_ms=0.0, signature_ms=0.0, verification_ms=0.0, latence_moy_ms=statistics.mean(latences), latence_med_ms=statistics.median(latences), latence_p95_ms=_percentile(latences, 0.95), taille_paquet_octets=statistics.mean(tailles), handshake_ms=handshake_ms, handshake_octets=handshake_octets,)
 
 
 def generer_graphiques(
@@ -319,14 +271,7 @@ def generer_graphiques(
         ax.set_ylabel("Temps (ms)")
         ax.grid(axis="y", linestyle="--", alpha=0.4)
         for barre, valeur in zip(barres, valeurs):
-            ax.text(
-                barre.get_x() + barre.get_width() / 2,
-                valeur,
-                f"{valeur:.2f} ms",
-                ha="center",
-                va="bottom",
-                fontsize=9,
-            )
+            ax.text(barre.get_x() + barre.get_width() / 2, valeur, f"{valeur:.2f} ms", ha="center", va="bottom", fontsize=9,)
         fig.tight_layout()
         fig.savefig(os.path.join(dossier, "04_handshake_mode_b.png"), dpi=150)
         plt.close(fig)
@@ -334,18 +279,11 @@ def generer_graphiques(
 
 def afficher_tableau(resultats: list[ResultatBenchmark], nb_messages: int, taille_msg: int) -> None:
     print(f"\n=== Benchmark hors reseau ({nb_messages} messages de {taille_msg} o / config) ===")
-    print(
-        f"{'Config':<16} | {'Keygen':>8} | {'HS(ms)':>7} | {'HS(o)':>6} | "
-        f"{'Moy(ms)':>8} | {'Med(ms)':>8} | {'p95(ms)':>8} | {'Req(o)':>7}"
-    )
+    print(f"{'Config':<16} | {'Keygen':>8} | {'HS(ms)':>7} | {'HS(o)':>6} | " f"{'Moy(ms)':>8} | {'Med(ms)':>8} | {'p95(ms)':>8} | {'Req(o)':>7}")
     print("-" * 92)
     for r in resultats:
         nom = f"Mode {r.mode} RSA-{r.taille_rsa}"
-        print(
-            f"{nom:<16} | {r.keygen_ms:>8.1f} | {r.handshake_ms:>7.2f} | {r.handshake_octets:>6} | "
-            f"{r.latence_moy_ms:>8.3f} | {r.latence_med_ms:>8.3f} | {r.latence_p95_ms:>8.3f} | "
-            f"{r.taille_paquet_octets:>7.0f}"
-        )
+        print(f"{nom:<16} | {r.keygen_ms:>8.1f} | {r.handshake_ms:>7.2f} | {r.handshake_octets:>6} | " f"{r.latence_moy_ms:>8.3f} | {r.latence_med_ms:>8.3f} | {r.latence_p95_ms:>8.3f} | " f"{r.taille_paquet_octets:>7.0f}")
 
 
 def main() -> None:

@@ -19,43 +19,14 @@ def creer_message(expediteur, destinataire, message, compteur,cle_privee_expedit
     if compteur < 1:
         raise ValueError("Le compteur doit commencer a 1.")
 
-    paquet = Paquet(
-        expediteur=expediteur,
-        destinataire=destinataire,
-        compteur=compteur,
-        horodatage=int(time.time()),
-        nonce=b"",
-        cle_session_chiffree=b"",
-        texte_chiffre=b"",
-        signature=b"",
-    )
+    paquet = Paquet(expediteur=expediteur, destinataire=destinataire, compteur=compteur, horodatage=int(time.time()), nonce=b"", cle_session_chiffree=b"", texte_chiffre=b"", signature=b"",)
 
     cle_session = generer_cle_aes()
     nonce, texte_chiffre = chiffrer(cle_session, message.encode("utf-8"))
 
-    paquet_sans_signature = Paquet(
-        expediteur=paquet.expediteur,
-        destinataire=paquet.destinataire,
-        compteur=paquet.compteur,
-        horodatage=paquet.horodatage,
-        nonce=nonce,
-        cle_session_chiffree=chiffrer_cle(cle_publique_destinataire, cle_session),
-        texte_chiffre=texte_chiffre,
-        signature=b"",
-    )
-    signature = signer(
-        cle_privee_expediteur, paquet_sans_signature.donnees_a_signer()
-    )
-    return Paquet(
-        expediteur=paquet_sans_signature.expediteur,
-        destinataire=paquet_sans_signature.destinataire,
-        compteur=paquet_sans_signature.compteur,
-        horodatage=paquet_sans_signature.horodatage,
-        nonce=paquet_sans_signature.nonce,
-        cle_session_chiffree=paquet_sans_signature.cle_session_chiffree,
-        texte_chiffre=paquet_sans_signature.texte_chiffre,
-        signature=signature,
-    )
+    paquet_sans_signature = Paquet(expediteur=paquet.expediteur, destinataire=paquet.destinataire, compteur=paquet.compteur, horodatage=paquet.horodatage, nonce=nonce, cle_session_chiffree=chiffrer_cle(cle_publique_destinataire, cle_session), texte_chiffre=texte_chiffre, signature=b"",)
+    signature = signer(cle_privee_expediteur, paquet_sans_signature.donnees_a_signer())
+    return Paquet(expediteur=paquet_sans_signature.expediteur, destinataire=paquet_sans_signature.destinataire, compteur=paquet_sans_signature.compteur, horodatage=paquet_sans_signature.horodatage, nonce=paquet_sans_signature.nonce, cle_session_chiffree=paquet_sans_signature.cle_session_chiffree, texte_chiffre=paquet_sans_signature.texte_chiffre, signature=signature,)
 
 
 def lire_message(paquet, utilisateur, cle_privee_destinataire, cle_publique_expediteur, protection_rejeu,) -> str:
@@ -113,31 +84,13 @@ def creer_message_avec_metriques(
     cle_session_chiffree = chiffrer_cle(cle_publique_destinataire, cle_session)
     temps_rsa_oaep_ms = (time.perf_counter() - t1) * 1000
 
-    paquet_sans_signature = Paquet(
-        expediteur=expediteur,
-        destinataire=destinataire,
-        compteur=compteur,
-        horodatage=horodatage,
-        nonce=nonce,
-        cle_session_chiffree=cle_session_chiffree,
-        texte_chiffre=texte_chiffre,
-        signature=b"",
-    )
+    paquet_sans_signature = Paquet(expediteur=expediteur, destinataire=destinataire, compteur=compteur, horodatage=horodatage, nonce=nonce, cle_session_chiffree=cle_session_chiffree, texte_chiffre=texte_chiffre, signature=b"",)
 
     t2 = time.perf_counter()
     signature = signer(cle_privee_expediteur, paquet_sans_signature.donnees_a_signer())
     temps_signature_ms = (time.perf_counter() - t2) * 1000
 
-    paquet = Paquet(
-        expediteur=expediteur,
-        destinataire=destinataire,
-        compteur=compteur,
-        horodatage=horodatage,
-        nonce=nonce,
-        cle_session_chiffree=cle_session_chiffree,
-        texte_chiffre=texte_chiffre,
-        signature=signature,
-    )
+    paquet = Paquet(expediteur=expediteur, destinataire=destinataire, compteur=compteur, horodatage=horodatage, nonce=nonce, cle_session_chiffree=cle_session_chiffree, texte_chiffre=texte_chiffre, signature=signature,)
 
     metriques: dict[str, float | int] = {
         "etape": "message_envoi",

@@ -19,7 +19,14 @@ configuration pour un réseau public.
 
 ## Lancer en trois terminaux
 
-Depuis la racine du dépôt, ouvrir trois terminaux et exécuter dans l'ordre :
+Depuis la racine du dépôt, créez d'abord les coffres d'Alice et de Bob :
+
+```powershell
+python -m src.keystore.main Alice
+python -m src.keystore.main Bob
+```
+
+Ouvrir ensuite trois terminaux et exécuter dans l'ordre :
 
 ```powershell
 # Terminal 1
@@ -28,7 +35,7 @@ python -m src.network.server
 
 ```powershell
 # Terminal 2 : choisir un mode pour Mallory
-python -m src.network.attacker interception
+python -m src.attacks.attacker interception
 ```
 
 ```powershell
@@ -36,9 +43,8 @@ python -m src.network.attacker interception
 python -m src.network.client
 ```
 
-Le serveur crée les clés locales s'il n'en trouve pas, puis Bob écoute sur le
-port `5000`. Mallory écoute sur le port `5001`. Alice saisit le texte et
-l'envoie au relais.
+Bob ouvre son coffre et écoute sur le port `5000`. Mallory écoute sur le port
+`5001`. Alice ouvre son coffre, saisit le texte et l'envoie au relais.
 
 ## Modes disponibles pour Mallory
 
@@ -50,23 +56,23 @@ Les noms des modes à passer à `attacker.py` sont :
 | `falsification` | Change un octet du texte chiffré sans refaire la signature; Bob doit refuser le paquet. |
 | `rejeu` | Envoie deux fois le paquet; le second envoi doit être refusé par le compteur anti-rejeu. |
 | `usurpation` | Signe le paquet avec une clé temporaire différente; Bob vérifie avec la clé publique d'Alice et rejette. |
-| `compromission` | Charge le fichier de clé privée de Bob et déchiffre le paquet. Ce scénario suppose que Mallory possède déjà ce fichier. |
+| `compromission` | Demande volontairement le mot de passe de Bob, ouvre son coffre et déchiffre le paquet. |
 
 Exemple pour le rejeu :
 
 ```powershell
-python -m src.network.attacker rejeu
+python -m src.attacks.attacker rejeu
 ```
 
-Il faut démarrer une nouvelle instance de Mallory avant chaque message, car
-le relais accepte une connexion par lancement.
+Il faut redémarrer Mallory avant chaque message et Bob après chaque message
+accepté : le relais accepte une connexion et Alice réutilise le compteur 1.
 
 ## `client.py` — Alice
 
 `main()` :
 
-1. vérifie que les clés `alice.key.pem` et `bob.pub.pem` sont présentes;
-2. charge la clé privée d'Alice et la clé publique de Bob;
+1. ouvre le coffre d'Alice;
+2. charge la clé publique de Bob;
 3. demande un message;
 4. appelle `creer_message(...)` avec l'identité Alice, le destinataire Bob et
    un compteur actuellement fixé à `1`;
@@ -86,8 +92,7 @@ inverse. `transmettre(...)` ouvre une connexion vers Bob sur le port `5000`.
 
 ## `server.py` — Bob
 
-`preparer_cles()` crée les fichiers PEM d'Alice et de Bob s'ils sont absents,
-puis charge la clé privée de Bob et la clé publique d'Alice.
+`preparer_cles()` ouvre le coffre de Bob et charge la clé publique d'Alice.
 `decoder_paquet(...)` reconstruit le paquet reçu. `main()` accepte les
 connexions, appelle `lire_message(...)` et affiche le message accepté ou
 l'erreur de rejet.
@@ -108,10 +113,9 @@ pour cette petite démonstration.
 
 ## Fichiers de clés et limites
 
-Les fichiers `alice.key.pem` et `bob.key.pem` créés par `server.py` sont des
-clés privées PEM non chiffrées. Ils sont distincts du coffre décrit dans
-[Keystore](keystore.md). Le mode `compromission` lit le fichier privé local de
-Bob directement; il ne réalise pas une compromission informatique.
+Les clés privées sont protégées sur disque par les coffres décrits dans
+[Keystore](keystore.md). Le mode `compromission` demande le mot de passe de Bob
+et ne réalise pas une compromission informatique.
 
 La démo n'inclut pas TLS, authentification distante, certificats, gestion
 durable des compteurs ou distribution authentifiée de clés. N'exposez pas ces

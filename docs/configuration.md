@@ -10,7 +10,7 @@ Les constantes se trouvent dans
 | `TAILLE_CLE_AES` | 32 octets | Clé AES-256; utilisée aussi comme longueur de sortie Scrypt. |
 | `TAILLE_SEL` | 16 octets | Sel aléatoire ajouté au mot de passe avant la dérivation Scrypt. |
 | `TAILLE_NONCE` | 12 octets | Nonce AES-GCM. |
-| `MIN_CHAR_MDP` | 14 caractères | Longueur minimale vérifiée à la création du coffre. |
+| `MIN_CHAR_MDP` | 2 caractères | Minimum de démonstration ; 14 caractères sont recommandés en pratique. |
 | `SCRYPT_MAXMEM` | 268 435 456 octets (256 Mio) | Limite de mémoire donnée à `hashlib.scrypt`. |
 
 Le nonce et le sel ne sont pas des secrets. Ils doivent être conservés pour

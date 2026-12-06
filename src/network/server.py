@@ -12,18 +12,7 @@ def decoder_paquet(donnees):
     """Reconstruit un objet Paquet à partir du JSON reçu."""
     import base64
 
-    return Paquet(
-        expediteur=donnees["expediteur"],
-        destinataire=donnees["destinataire"],
-        compteur=donnees["compteur"],
-        horodatage=donnees["horodatage"],
-        nonce=base64.b64decode(donnees["nonce"]),
-        cle_session_chiffree=base64.b64decode(
-            donnees["cle_session_chiffree"]
-        ),
-        texte_chiffre=base64.b64decode(donnees["texte_chiffre"]),
-        signature=base64.b64decode(donnees["signature"]),
-    )
+    return Paquet(expediteur=donnees["expediteur"], destinataire=donnees["destinataire"], compteur=donnees["compteur"], horodatage=donnees["horodatage"], nonce=base64.b64decode(donnees["nonce"]), cle_session_chiffree=base64.b64decode(donnees["cle_session_chiffree"]), texte_chiffre=base64.b64decode(donnees["texte_chiffre"]), signature=base64.b64decode(donnees["signature"]),)
 
 
 def preparer_cles():
@@ -54,13 +43,7 @@ def main():
                 try:
                     donnees = recevoir(connexion)
                     paquet = decoder_paquet(donnees)
-                    texte = lire_message(
-                        paquet,
-                        "Bob",
-                        cle_privee_bob,
-                        cle_publique_alice,
-                        protection_rejeu,
-                    )
+                    texte = lire_message(paquet, "Bob", cle_privee_bob, cle_publique_alice, protection_rejeu,)
                     print(f"Bob a reçu : {texte}")
                 except ValueError as erreur:
                     print(f"PAQUET REFUSÉ : {erreur}")

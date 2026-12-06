@@ -30,10 +30,8 @@ connaissances préalables en cryptographie.
 | `src/config/config_securite.py` | [Tailles et profils de sécurité](configuration.md) |
 | `src/keystore/keystore.py` | [Création et ouverture du coffre](keystore.md#keystorepy--classe-keystore) |
 | `src/keystore/main.py` | [Lancement du coffre](keystore.md#mainpy--lancement) |
-| `src/attacks/attaques_demo.py` | [Description de chaque scénario](attacks.md#attaques_demopy--scénarios-et-fonctions) |
-| `src/attacks/main_demo_attaque.py` | [Lancement des scénarios locaux](attacks.md#main_demo_attaquepy--lancement) |
 | `src/network/client.py` | [Client Alice](network.md#clientpy--alice) |
-| `src/network/attacker.py` | [Relais Mallory et ses modes](network.md#attackerpy--mallory) |
+| `src/attacks/attacker.py` | [Relais Mallory et ses modes](network.md#attackerpy--mallory) |
 | `src/network/server.py` | [Serveur Bob](network.md#serverpy--bob) |
 | `src/network/network_utils.py` | [Transport JSON sur TCP](network.md#network_utilspy--transport-et-encodage) |
 

@@ -11,7 +11,7 @@ L'implémentation principale des messages est le **mode A** :
 
 ```mermaid
 flowchart LR
-    A["Alice<br/>network/client.py"] -->|"paquet JSON"| M["Mallory<br/>network/attacker.py"]
+    A["Alice<br/>network/client.py"] -->|"paquet JSON"| M["Mallory<br/>attacks/attacker.py"]
     M -->|"transmission ou scénario"| B["Bob<br/>network/server.py"]
     B --> V["Vérification de signature<br/>RSA-PSS"]
     V --> R["Protection contre le rejeu<br/>compteur en mémoire"]
@@ -26,7 +26,7 @@ flowchart LR
 
 | Dossier | Responsabilité |
 |---|---|
-| [`attacks/`](attacks/README.md) | Scénarios locaux de falsification, rejeu, usurpation et compromission. |
+| [`attacks/`](../docs/attacks.md) | Scénarios locaux de falsification, rejeu, usurpation et compromission. |
 | [`crypto_core/`](crypto_core/README.md) | Primitives AES, RSA, signatures, dérivation de clé et export PEM. |
 | [`keystore/`](keystore/) | Création et stockage local d'une clé privée chiffrée par mot de passe. |
 | [`network/`](network/README.md) | Démonstration TCP locale Alice → Mallory → Bob. |
@@ -229,7 +229,8 @@ local qui protège une clé privée RSA avec un mot de passe.
 
 1. Le nom d'utilisateur est vérifié puis sert à nommer les fichiers.
 2. À la création, l'utilisateur choisit un profil et entre deux fois un mot
-   de passe d'au moins 14 caractères.
+   de passe. Le minimum de démonstration est de deux caractères ; 14 sont
+   recommandés en pratique.
 3. Un sel de 16 octets et un nonce de 12 octets sont générés.
 4. Scrypt dérive une clé AES de 32 octets.
 5. La clé privée est sérialisée en PEM puis chiffrée avec AES-GCM.
@@ -238,21 +239,20 @@ local qui protège une clé privée RSA avec un mot de passe.
 7. Le coffre enregistre le contenu chiffré en JSON et la clé publique en PEM.
 
 À l'ouverture, le coffre relit les paramètres et le sel, redemande le mot de
-passe, dérive la clé, vérifie le tag AES-GCM et charge le PEM. Un mauvais mot
-de passe ou un fichier altéré produit l'erreur « Mot de passe incorrect ou
-fichier altéré ». La clé publique enregistrée est ensuite comparée à celle
-dérivée de la clé privée.
+passe, dérive la clé, vérifie le tag AES-GCM et charge le PEM. Un échec
+d'authentification produit l'erreur « Mot de passe incorrect ». La clé publique
+enregistrée est ensuite comparée à celle dérivée de la clé privée.
 
 #### Méthodes principales de `KeyStore`
 
 | Méthode | Fonction |
 |---|---|
-| `__init__(user, cle_priv, cle_pub)` | Valide le nom, puis ouvre le coffre existant ou crée les fichiers. |
+| `__init__(user)` | Valide le nom et prépare le coffre ; l'ouverture ou la création est explicite. |
 | `existe()` | Vérifie la présence des deux fichiers; signale une erreur si un seul est présent. |
 | `creer_mot_de_passe()` | Demande et confirme un mot de passe respectant la longueur minimale. |
 | `creer()` | Choisit le profil Scrypt, chiffre le PEM privé et sauvegarde aussi le PEM public. |
 | `ouvrir(mot_de_passe=None)` | Lit le JSON, dérive la clé, authentifie/déchiffre le PEM et vérifie la paire de clés. |
-| `enregistrer_dans_fic(entete, texte_chiffre)` | Écrit le JSON privé protégé et le fichier de clé publique. |
+| `enregistrer_dans_fic(entete, texte_chiffre, cle_publique)` | Écrit le JSON privé protégé et le fichier de clé publique. |
 
 ### Fichiers produits
 
@@ -263,8 +263,7 @@ Pour un utilisateur `alice` :
 - `cles/alice.pub.pem` : clé publique, non secrète, au format PEM.
 
 [`keystore/main.py`](keystore/main.py) est l'interface en ligne de commande
-minimale : elle demande un nom, génère une paire RSA, puis crée ou ouvre le
-coffre.
+minimale : elle demande un nom, puis crée ou ouvre le coffre.
 
 ### Profils définis
 
@@ -279,14 +278,8 @@ maximale configurée à 256 Mio.
 | 2 | Renforcé | 65 536 | 3072 bits |
 | 3 | Maximum | 131 072 | 4096 bits |
 
-**Limite de l'implémentation actuelle :** le choix du profil est utilisé pour
-les paramètres Scrypt, mais `keystore/main.py` génère d'abord la paire RSA
-avec la taille par défaut de 2048 bits. Le champ `rsa_bits` du profil n'est
-donc pas appliqué par cette interface.
-
-Le serveur réseau n'utilise pas `KeyStore` : ses fichiers de démonstration
-`alice.key.pem` et `bob.key.pem` sont des PEM privés en clair. Il s'agit de
-deux chemins de démonstration distincts.
+Le profil détermine les paramètres Scrypt et la taille RSA d'une nouvelle paire.
+Le serveur réseau ouvre le coffre de Bob et charge la clé publique d'Alice.
 
 ## Dossier `network/`
 
@@ -295,12 +288,14 @@ deux chemins de démonstration distincts.
 La démo réseau utilise trois terminaux ouverts depuis la racine du dépôt :
 
 ```powershell
+python -m src.keystore.main Alice
+python -m src.keystore.main Bob
 python -m src.network.server
-python -m src.network.attacker interception
+python -m src.attacks.attacker interception
 python -m src.network.client
 ```
 
-Démarrer les processus dans cet ordre. Bob écoute sur `127.0.0.1:5000`,
+Créer les coffres puis démarrer les trois processus réseau dans cet ordre. Bob écoute sur `127.0.0.1:5000`,
 Mallory sur `127.0.0.1:5001`; Alice envoie son paquet à Mallory.
 
 ```mermaid
@@ -316,12 +311,12 @@ flowchart LR
 
 ### Fichiers
 
-- [`client.py`](network/client.py) charge la clé privée PEM d'Alice et la clé
+- [`client.py`](network/client.py) ouvre le coffre d'Alice et charge la clé
   publique PEM de Bob, demande le texte, crée le paquet et l'envoie à Mallory.
   Le compteur est actuellement fixé à `1`.
-- [`attacker.py`](network/attacker.py) reçoit un JSON, applique le mode choisi
+- [`attacker.py`](attacks/attacker.py) reçoit un JSON, applique le mode choisi
   et transmet à Bob quand le scénario prévoit une transmission.
-- [`server.py`](network/server.py) prépare les clés de démonstration, écoute
+- [`server.py`](network/server.py) ouvre le coffre de Bob, écoute
   en continu, reconstruit les paquets et les passe à `lire_message`.
 - [`network_utils.py`](network/network_utils.py) convertit les champs binaires
   en Base64 pour JSON et encadre les messages par un saut de ligne TCP.
@@ -341,43 +336,28 @@ simple. `attacker.py` contient aussi `dict_vers_paquet` et
 | `falsification` | Modifie un octet du texte chiffré sans refaire la signature; Bob doit rejeter la signature. |
 | `rejeu` | Envoie deux fois le même paquet; le premier est accepté, le second refusé par le compteur en mémoire. |
 | `usurpation` | Re-signe le paquet avec une nouvelle clé privée; Bob vérifie avec la clé publique connue d'Alice et refuse. |
-| `compromission` | Lit la clé privée locale de Bob et déchiffre le paquet. Ce scénario suppose explicitement que Mallory a obtenu le fichier privé. |
+| `compromission` | Demande le mot de passe de Bob, ouvre son coffre et déchiffre le paquet. |
 
 La démo est locale, liée à l'adresse loopback, et ne fournit ni TLS, ni
 authentification du réseau, ni distribution certifiée des clés. Les clés
-créées par le serveur restent sur disque sans chiffrement. Le mode
-`compromission` montre une conséquence de la possession de cette clé, pas une
-intrusion réalisée par le programme.
+privées sont chiffrées sur disque et déverrouillées en mémoire. Le mode
+`compromission` suppose que le mot de passe de Bob est fourni volontairement.
 
 ## Dossier `attacks/`
 
 Ces fonctions sont des démonstrations pédagogiques sur des paquets contrôlés,
 et non des outils d'attaque contre un service externe.
 
-### Fonctions de `attaques_demo.py`
+### Fonctions de `attacker.py`
 
-- `falsification(paquet, ...)` copie le paquet, inverse un bit du dernier
-  octet chiffré et le présente au récepteur sans refaire la signature.
-  Résultat attendu : signature invalide.
-- `demontrer_rejeu(paquet, ...)` reçoit le même paquet deux fois avec un
-  objet `ProtectionRejeu`, puis simule un redémarrage en recréant cet objet.
-  Le rejeu est refusé dans le premier cas et accepté après réinitialisation.
-- `demontrer_usurpation(...)` signe le paquet avec la clé privée de Mallory,
-  puis vérifie avec la clé publique attendue d'Alice. La signature doit
-  échouer.
-- `demontrer_compromission_cle(...)` utilise la clé privée du destinataire
-  pour récupérer la clé AES et lire un ancien message. Cela illustre
-  l'absence de *forward secrecy* du mode A.
 - `falsifier_texte_chiffre_json(...)` et
   `signer_paquet_avec_nouvelle_cle(...)` sont les helpers utilisés par le
   relais réseau pour falsifier un dictionnaire JSON ou remplacer sa signature.
 - `dechiffrer_avec_cle_compromise(...)` est le helper du relais pour déchiffrer
   un paquet avec la clé privée compromise.
 
-[`main_demo_attaque.py`](attacks/main_demo_attaque.py) crée des clés
-temporaires, prépare un seul message Alice → Bob et lance les quatre scénarios
-locaux. Les fonctions de falsification et d'usurpation travaillent sur une
-copie afin de préserver le paquet valide des autres scénarios.
+Le relais traite un paquet par lancement ; voir le
+[guide des scénarios](../docs/attacks.md).
 
 L'usurpation montre le rejet par la clé publique choisie pour la vérification;
 elle ne résout pas la question de savoir comment cette clé publique a été

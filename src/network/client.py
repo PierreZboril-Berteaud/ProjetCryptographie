@@ -20,10 +20,7 @@ def main():
         print("Le message ne peut pas être vide.")
         return
 
-    paquet = creer_message(expediteur="Alice", destinataire="Bob", message=texte, compteur=1,
-        cle_privee_expediteur=cle_privee_alice,
-        cle_publique_destinataire=cle_publique_bob,
-    )
+    paquet = creer_message(expediteur="Alice", destinataire="Bob", message=texte, compteur=1, cle_privee_expediteur=cle_privee_alice, cle_publique_destinataire=cle_publique_bob,)
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as connexion:
         connexion.connect(("127.0.0.1", 5001))

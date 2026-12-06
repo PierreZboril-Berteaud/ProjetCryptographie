@@ -63,23 +63,22 @@ Toutes les commandes suivantes sont à exécuter depuis la racine du dépôt.
 python -m src.client.chat
 ```
 
-Crée des clés temporaires, chiffre et signe un message, le vérifie et le
-déchiffre dans le même programme, puis montre le rejet d'un rejeu.
-
-### Démo des scénarios d'attaque
-
-```powershell
-python -m src.attacks.main_demo_attaque
-```
-
-Exécute localement les démonstrations de falsification, rejeu, usurpation et
-compromission supposée de clé, sur des données de test générées par le
-programme.
+Génère des clés temporaires et permet de choisir le mode A ou B. Les messages
+sont chiffrés et reçus dans le même programme, qui montre le rejet d'un rejeu.
+Cette démonstration n'utilise pas les coffres.
 
 ### Démo réseau locale
 
-Ouvrir **trois terminaux** à la racine du dépôt et lancer les commandes dans
-l'ordre indiqué.
+Créez d'abord les coffres d'Alice et de Bob :
+
+```powershell
+python -m src.keystore.main Alice
+python -m src.keystore.main Bob
+```
+
+Le minimum configuré est de deux caractères pour la démonstration ; utilisez
+au moins 14 caractères en pratique. Ouvrir ensuite **trois terminaux** à la
+racine du dépôt et lancer les commandes dans l'ordre indiqué.
 
 Terminal 1 — Bob :
 
@@ -90,7 +89,7 @@ python -m src.network.server
 Terminal 2 — Mallory (choisir un mode) :
 
 ```powershell
-python -m src.network.attacker interception
+python -m src.attacks.attacker interception
 ```
 
 Modes disponibles : `interception`, `falsification`, `rejeu`, `usurpation`,
@@ -103,8 +102,9 @@ Terminal 3 — Alice :
 python -m src.network.client
 ```
 
-Alice envoie le paquet à Mallory, qui le relaie ou applique le scénario choisi
-avant de l'envoyer à Bob. Les services écoutent uniquement sur `127.0.0.1`.
+Alice envoie le paquet à Mallory, qui le relaie ou applique le scénario choisi.
+Les services écoutent uniquement sur `127.0.0.1`. Voir le
+[guide réseau](src/network/README.md) pour les détails et les limites.
 
 ### Coffre de clés
 
@@ -121,8 +121,9 @@ clé privée RSA.
 python -m src.performance.benchmark
 ```
 
-Compare les modes A et B avec RSA-2048 et RSA-4096 et enregistre les
-graphiques de résultats.
+Compare les modes A et B avec RSA-2048, RSA-3072 et RSA-4096 et enregistre
+les graphiques de résultats. Un benchmark réseau est aussi disponible avec
+`python -m src.performance.benchmark_reseau`. Voir [les benchmarks](docs/benchmark.md).
 
 ## Documentation
 
@@ -138,9 +139,9 @@ graphiques de résultats.
 ## Limites à connaître
 
 Le réseau est une démonstration mono-machine, sans TLS ni distribution
-authentifiée des clés. Les clés privées utilisées par la démo réseau sont
-stockées en PEM sans chiffrement. Le compteur anti-rejeu est conservé en
-mémoire et disparaît au redémarrage. Le mode A n'offre pas de *forward
+authentifiée des clés. Les clés privées du réseau sont stockées dans des
+coffres chiffrés et déverrouillées en mémoire. Le compteur anti-rejeu est
+conservé en mémoire et disparaît au redémarrage. Le mode A n'offre pas de *forward
 secrecy*; le mode B illustre un échange éphémère, mais n'est pas raccordé aux
 commandes client/serveur réseau.
 

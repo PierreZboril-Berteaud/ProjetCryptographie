@@ -19,8 +19,9 @@ python -m src.keystore.main Alice
 python -m src.keystore.main Bob
 ```
 
-Pour chaque utilisateur, choisissez un profil de sécurité et un mot de passe
-d'au moins 14 caractères. La clé privée est enregistrée dans
+Pour chaque utilisateur, choisissez un profil de sécurité et un mot de passe.
+Le minimum configuré est de deux caractères pour la démonstration ; utilisez
+au moins 14 caractères en pratique. La clé privée est enregistrée dans
 `src/keystore/cles/<utilisateur>.key.enc`, chiffrée avec AES-GCM à partir
 d'une clé dérivée par scrypt. La clé publique est enregistrée séparément dans
 `<utilisateur>.pub.pem`; elle n'est pas secrète, mais la démo suppose que ces
@@ -31,15 +32,6 @@ existent, la commande les migre dans le coffre et supprime l'ancien fichier de
 clé privée en clair après l'enregistrement réussi. La migration conserve la
 paire RSA existante; le profil choisi règle les paramètres scrypt du coffre.
 Ne partagez jamais les mots de passe. Ils ne sont pas transmis sur le réseau.
-
-Un script Bash qui prépare ces coffres et rappelle les commandes pour les trois
-terminaux est disponible à la racine dans
-[`demo/demo_keystore_reseau_attaques.sh`](../../demo/demo_keystore_reseau_attaques.sh).
-Par exemple :
-
-```bash
-bash demo/demo_keystore_reseau_attaques.sh falsification
-```
 
 ## 1. Terminal 1 : Bob
 
@@ -132,6 +124,10 @@ voir les scénarios, mais il n'est pas une application Internet complète.
 Les coffres sont stockés localement. Les clés privées restent chiffrées sur
 disque, mais sont déverrouillées en mémoire pendant l'exécution. La protection
 contre le rejeu existe seulement tant que le serveur Bob tourne.
+Alice démarre toujours avec le compteur 1 et Mallory traite un seul paquet par
+lancement. Pour une nouvelle démonstration après un message accepté, redémarrez
+Bob et Mallory avant de relancer Alice ; sinon Bob refusera ce compteur comme un
+rejeu.
 
 ## Benchmark réseau
 

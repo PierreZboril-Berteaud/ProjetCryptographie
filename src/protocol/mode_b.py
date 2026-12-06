@@ -36,27 +36,12 @@ class MessageHandshake:
         )
 
     def vers_octets(self) -> bytes:
-        return json.dumps(
-            {
-                "mode": "B_HANDSHAKE",
-                "expediteur": self.expediteur,
-                "destinataire": self.destinataire,
-                "cle_pub_ecdhe": base64.b64encode(self.cle_pub_ecdhe).decode("ascii"),
-                "horodatage": self.horodatage,
-                "signature": base64.b64encode(self.signature).decode("ascii"),
-            }
-        ).encode("utf-8")
+        return json.dumps({"mode": "B_HANDSHAKE", "expediteur": self.expediteur, "destinataire": self.destinataire, "cle_pub_ecdhe": base64.b64encode(self.cle_pub_ecdhe).decode("ascii"), "horodatage": self.horodatage, "signature": base64.b64encode(self.signature).decode("ascii"),}).encode("utf-8")
 
     @classmethod
     def depuis_octets(cls, donnees: bytes) -> MessageHandshake:
         obj = json.loads(donnees.decode("utf-8"))
-        return cls(
-            expediteur=obj["expediteur"],
-            destinataire=obj["destinataire"],
-            cle_pub_ecdhe=base64.b64decode(obj["cle_pub_ecdhe"]),
-            horodatage=int(obj["horodatage"]),
-            signature=base64.b64decode(obj["signature"]),
-        )
+        return cls(expediteur=obj["expediteur"], destinataire=obj["destinataire"], cle_pub_ecdhe=base64.b64decode(obj["cle_pub_ecdhe"]), horodatage=int(obj["horodatage"]), signature=base64.b64decode(obj["signature"]),)
 
 
 @dataclass
@@ -71,34 +56,15 @@ class PaquetModeB:
     texte_chiffre: bytes  # Inclut le tag GCM (16 octets)
 
     def aad(self) -> bytes:
-        return f"B|{self.expediteur}|{self.destinataire}|{self.compteur}|{self.horodatage}".encode(
-            "utf-8"
-        )
+        return f"B|{self.expediteur}|{self.destinataire}|{self.compteur}|{self.horodatage}".encode("utf-8")
 
     def vers_octets(self) -> bytes:
-        return json.dumps(
-            {
-                "mode": "B",
-                "expediteur": self.expediteur,
-                "destinataire": self.destinataire,
-                "compteur": self.compteur,
-                "horodatage": self.horodatage,
-                "nonce": base64.b64encode(self.nonce).decode("ascii"),
-                "texte_chiffre": base64.b64encode(self.texte_chiffre).decode("ascii"),
-            }
-        ).encode("utf-8")
+        return json.dumps({"mode": "B", "expediteur": self.expediteur, "destinataire": self.destinataire, "compteur": self.compteur, "horodatage": self.horodatage, "nonce": base64.b64encode(self.nonce).decode("ascii"), "texte_chiffre": base64.b64encode(self.texte_chiffre).decode("ascii"),}).encode("utf-8")
 
     @classmethod
     def depuis_octets(cls, donnees: bytes) -> PaquetModeB:
         obj = json.loads(donnees.decode("utf-8"))
-        return cls(
-            expediteur=obj["expediteur"],
-            destinataire=obj["destinataire"],
-            compteur=int(obj["compteur"]),
-            horodatage=int(obj["horodatage"]),
-            nonce=base64.b64decode(obj["nonce"]),
-            texte_chiffre=base64.b64decode(obj["texte_chiffre"]),
-        )
+        return cls(expediteur=obj["expediteur"], destinataire=obj["destinataire"], compteur=int(obj["compteur"]), horodatage=int(obj["horodatage"]), nonce=base64.b64decode(obj["nonce"]), texte_chiffre=base64.b64decode(obj["texte_chiffre"]),)
 
 
 class SessionModeB:
@@ -129,13 +95,7 @@ class SessionModeB:
         t_ecdhe = (time.perf_counter() - t0) * 1000
 
         horodatage = int(time.time())
-        brouillon = MessageHandshake(
-            expediteur=self.moi,
-            destinataire=self.pair,
-            cle_pub_ecdhe=self._cle_pub_ephemere,
-            horodatage=horodatage,
-            signature=b"",
-        )
+        brouillon = MessageHandshake(expediteur=self.moi, destinataire=self.pair, cle_pub_ecdhe=self._cle_pub_ephemere, horodatage=horodatage, signature=b"",)
 
         t1 = time.perf_counter()
         brouillon.signature = signer(cle_privee_rsa, brouillon.contenu_a_signer())
@@ -161,25 +121,14 @@ class SessionModeB:
             raise ValueError("Identités incohérentes dans le handshake Mode B.")
 
         t0 = time.perf_counter()
-        valide = verifier_signature(
-            cle_publique_rsa_pair,
-            handshake_recu.signature,
-            handshake_recu.contenu_a_signer(),
-        )
+        valide = verifier_signature(cle_publique_rsa_pair, handshake_recu.signature, handshake_recu.contenu_a_signer(),)
         t_verif = (time.perf_counter() - t0) * 1000
         if not valide:
             raise ValueError("Signature RSA-PSS invalide sur le handshake ECDHE.")
 
         t1 = time.perf_counter()
-        secret = calculer_secret_partage(
-            self._cle_privee_ephemere,
-            handshake_recu.cle_pub_ecdhe,
-        )
-        self._cle_session = deriver_cle_session(
-            secret,
-            self._cle_pub_ephemere,
-            handshake_recu.cle_pub_ecdhe,
-        )
+        secret = calculer_secret_partage(self._cle_privee_ephemere, handshake_recu.cle_pub_ecdhe,)
+        self._cle_session = deriver_cle_session(secret, self._cle_pub_ephemere, handshake_recu.cle_pub_ecdhe,)
         # Destruction immédiate de la clé privée éphémère dès la dérivation terminée
         self._cle_privee_ephemere = None
         t_ecdhe = (time.perf_counter() - t1) * 1000
@@ -199,22 +148,11 @@ class SessionModeB:
         self._compteur_envoi += 1
         horodatage = int(time.time())
         nonce = os.urandom(12)
-        paquet_temp = PaquetModeB(
-            expediteur=self.moi,
-            destinataire=self.pair,
-            compteur=self._compteur_envoi,
-            horodatage=horodatage,
-            nonce=nonce,
-            texte_chiffre=b"",
-        )
+        paquet_temp = PaquetModeB(expediteur=self.moi, destinataire=self.pair, compteur=self._compteur_envoi, horodatage=horodatage, nonce=nonce, texte_chiffre=b"",)
 
         t0 = time.perf_counter()
         aesgcm = AESGCM(bytes(self._cle_session))
-        paquet_temp.texte_chiffre = aesgcm.encrypt(
-            nonce,
-            texte.encode("utf-8"),
-            paquet_temp.aad(),
-        )
+        paquet_temp.texte_chiffre = aesgcm.encrypt(nonce, texte.encode("utf-8"), paquet_temp.aad(),)
         t_aes = (time.perf_counter() - t0) * 1000
 
         metriques = {

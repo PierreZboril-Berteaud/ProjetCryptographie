@@ -15,10 +15,7 @@ TAILLE_CLE_AES_256 = 32  # 256 bits
 def generer_paire_ephemere() -> tuple[X25519PrivateKey, bytes]:
     """Génère une paire éphémère X25519 et renvoie (cle_privee, cle_publique_brute_32o)."""
     cle_privee = X25519PrivateKey.generate()
-    cle_publique_octets = cle_privee.public_key().public_bytes(
-        encoding=serialization.Encoding.Raw,
-        format=serialization.PublicFormat.Raw,
-    )
+    cle_publique_octets = cle_privee.public_key().public_bytes(encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw,)
     return cle_privee, cle_publique_octets
 
 
@@ -45,12 +42,7 @@ def deriver_cle_session(
     cles_triees = sorted([cle_pub_a, cle_pub_b])
     info = b"messagerie-hybride-mode-b-v1|" + cles_triees[0] + cles_triees[1]
 
-    hkdf = HKDF(
-        algorithm=hashes.SHA256(),
-        length=TAILLE_CLE_AES_256,
-        salt=sel,
-        info=info,
-    )
+    hkdf = HKDF(algorithm=hashes.SHA256(), length=TAILLE_CLE_AES_256, salt=sel, info=info,)
     return bytearray(hkdf.derive(secret_partage))
 
 

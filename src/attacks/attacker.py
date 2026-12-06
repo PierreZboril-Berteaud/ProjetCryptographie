@@ -27,9 +27,7 @@ def signer_paquet_avec_nouvelle_cle(paquet: Paquet) -> Paquet:
     """Signe une copie du paquet avec une nouvelle clé RSA."""
     paquet_forge = copy(paquet)
     cle_privee_attaquant, _ = generer_cle_rsa()
-    paquet_forge.signature = signer(
-        cle_privee_attaquant, paquet_forge.donnees_a_signer()
-    )
+    paquet_forge.signature = signer(cle_privee_attaquant, paquet_forge.donnees_a_signer())
     return paquet_forge
 
 
@@ -37,27 +35,14 @@ def dechiffrer_avec_cle_compromise(
     paquet: Paquet, cle_privee_destinataire
 ) -> str:
     """Déchiffre un paquet avec la clé privée compromise du destinataire."""
-    cle_aes = dechiffrer_cle(
-        cle_privee_destinataire, paquet.cle_session_chiffree
-    )
+    cle_aes = dechiffrer_cle(cle_privee_destinataire, paquet.cle_session_chiffree)
     texte = dechiffrer(cle_aes, paquet.nonce, paquet.texte_chiffre)
     return texte.decode("utf-8")
 
 
 def dict_vers_paquet(donnees):
     """Reconstruit un objet Paquet à partir du JSON."""
-    return Paquet(
-        expediteur=donnees["expediteur"],
-        destinataire=donnees["destinataire"],
-        compteur=donnees["compteur"],
-        horodatage=donnees["horodatage"],
-        nonce=base64.b64decode(donnees["nonce"]),
-        cle_session_chiffree=base64.b64decode(
-            donnees["cle_session_chiffree"]
-        ),
-        texte_chiffre=base64.b64decode(donnees["texte_chiffre"]),
-        signature=base64.b64decode(donnees["signature"]),
-    )
+    return Paquet(expediteur=donnees["expediteur"], destinataire=donnees["destinataire"], compteur=donnees["compteur"], horodatage=donnees["horodatage"], nonce=base64.b64decode(donnees["nonce"]), cle_session_chiffree=base64.b64decode(donnees["cle_session_chiffree"]), texte_chiffre=base64.b64decode(donnees["texte_chiffre"]), signature=base64.b64decode(donnees["signature"]),)
 
 
 def paquet_vers_dict(paquet):
@@ -75,9 +60,7 @@ def transmettre(donnees):
 
 def main():
     choix = argparse.ArgumentParser(description="Attaquant Mallory")
-    choix.add_argument("mode", nargs="?", default="interception",
-        choices=["interception", "falsification", "rejeu", "usurpation", "compromission"],
-    )
+    choix.add_argument("mode", nargs="?", default="interception", choices=["interception", "falsification", "rejeu", "usurpation", "compromission"],)
     arguments = choix.parse_args()
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as conn:
@@ -114,10 +97,7 @@ def main():
             print("Mallory a signé le paquet avec une autre clé privée.")
 
         elif arguments.mode == "compromission":
-            print(
-                "Démo contrôlée : déverrouillez volontairement le coffre de Bob "
-                "pour simuler une clé privée compromise."
-            )
+            print("Démo contrôlée : déverrouillez volontairement le coffre de Bob " "pour simuler une clé privée compromise.")
             paquet = dict_vers_paquet(donnees)
             cle_bob = ouvrir_coffre("Bob")
             texte = dechiffrer_avec_cle_compromise(paquet, cle_bob)

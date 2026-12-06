@@ -35,8 +35,4 @@ def dechiffrer(cle, nonce, texte_chiffre, aad=None) -> bytes:
 
 
 def deriver_cle(mot_de_passe, sel, n, r, p):
-    return hashlib.scrypt(
-    password=mot_de_passe.encode("utf-8"), salt=sel,
-    n=n,r=r,p=p,
-    maxmem=SCRYPT_MAXMEM, dklen=TAILLE_CLE_AES
-)
+    return hashlib.scrypt(password=mot_de_passe.encode("utf-8"), salt=sel, n=n,r=r,p=p, maxmem=SCRYPT_MAXMEM, dklen=TAILLE_CLE_AES)

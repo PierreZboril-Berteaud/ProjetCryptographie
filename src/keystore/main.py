@@ -21,17 +21,11 @@ def _migrer_cle_en_clair(coffre: KeyStore):
     ancienne_publique = coffre.dossier_cles / f"{coffre.user}.pub.pem"
 
     if ancien_prive.exists() != ancienne_publique.exists():
-        raise RuntimeError(
-            f"Anciennes clés incomplètes pour {coffre.user}; "
-            "vérifiez les fichiers PEM avant de continuer."
-        )
+        raise RuntimeError(f"Anciennes clés incomplètes pour {coffre.user}; " "vérifiez les fichiers PEM avant de continuer.")
     if not ancien_prive.is_file():
         return False
 
-    cle_privee = serialization.load_pem_private_key(
-        ancien_prive.read_bytes(),
-        password=None,
-    )
+    cle_privee = serialization.load_pem_private_key(ancien_prive.read_bytes(), password=None,)
     cle_publique = serialization.load_pem_public_key(ancienne_publique.read_bytes())
     coffre.creer(cle_privee, cle_publique)
     ancien_prive.unlink()
@@ -41,11 +35,7 @@ def _migrer_cle_en_clair(coffre: KeyStore):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Coffre-fort de clés RSA")
-    parser.add_argument(
-        "utilisateur",
-        nargs="?",
-        help="Alice ou Bob (si omis, le nom sera demandé)",
-    )
+    parser.add_argument("utilisateur", nargs="?", help="Alice ou Bob (si omis, le nom sera demandé)",)
     arguments = parser.parse_args()
 
     utilisateur = arguments.utilisateur or input("Nom de l'utilisateur : ").strip()

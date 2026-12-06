@@ -52,20 +52,13 @@ def verifier_signature( cle_publique, signature, contenu) -> bool:
 
 #export clé privé
 def export_pem(cle_prive):
-    cle_priv_pem = cle_prive.private_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PrivateFormat.PKCS8,
-        encryption_algorithm=serialization.NoEncryption()
-    )
+    cle_priv_pem = cle_prive.private_bytes(encoding=serialization.Encoding.PEM, format=serialization.PrivateFormat.PKCS8, encryption_algorithm=serialization.NoEncryption())
     return cle_priv_pem
 
 
 # Exportation de la clé publique
 def export_pem_public(cle_pub):
-    cle_pub_pem = cle_pub.public_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PublicFormat.SubjectPublicKeyInfo
-    )
+    cle_pub_pem = cle_pub.public_bytes(encoding=serialization.Encoding.PEM, format=serialization.PublicFormat.SubjectPublicKeyInfo)
     return cle_pub_pem
 
 

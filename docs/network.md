@@ -14,8 +14,7 @@ flowchart LR
 ```
 
 Le protocole réseau est TCP sur `127.0.0.1`; le contenu du message est
-chiffré et signé avant son envoi. Ce n'est pas TLS et il ne s'agit pas d'une
-configuration pour un réseau public.
+chiffré et signé avant son envoi.
 
 ## Lancer en trois terminaux
 

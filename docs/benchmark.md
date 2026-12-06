@@ -7,9 +7,6 @@ Le projet contient deux benchmarks complémentaires :
 - le benchmark réseau local, qui envoie des trames TCP entre Alice, Mallory et
   Bob, puis attend l'accusé de réception de Bob.
 
-Ils sont des outils pédagogiques sur `127.0.0.1`, pas des mesures de
-performance sur Internet.
-
 ## Benchmark réseau
 
 Depuis la racine du dépôt :
@@ -50,7 +47,7 @@ Les autres options sont :
 | `--transport` | `persistante`, `par_message` ou `les_deux` |
 | `--matrice-complete` | teste chaque combinaison au lieu de réduire la matrice |
 
-Les résultats agrégés sont écrits dans
+Les résultats sont écrits dans
 `docs/benchmarks_reseau/resultats_reseau.csv`; les graphiques sont enregistrés
 dans le même dossier.
 

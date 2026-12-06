@@ -196,11 +196,7 @@ def mesurer_mode_b(taille_rsa: int, nb_messages: int, message: str) -> ResultatB
     return ResultatBenchmark(label=f"Mode B\nRSA-{taille_rsa}", mode="B", taille_rsa=taille_rsa, keygen_ms=round(keygen_ms, 2), aes_ms=statistics.mean(latences), echange_cle_ms=0.0, signature_ms=0.0, verification_ms=0.0, latence_moy_ms=statistics.mean(latences), latence_med_ms=statistics.median(latences), latence_p95_ms=_percentile(latences, 0.95), taille_paquet_octets=statistics.mean(tailles), handshake_ms=handshake_ms, handshake_octets=handshake_octets,)
 
 
-def generer_graphiques(
-    resultats: list[ResultatBenchmark],
-    taille_msg: int,
-    dossier: str = DOSSIER_SORTIE,
-) -> None:
+def generer_graphiques(resultats: list[ResultatBenchmark], taille_msg: int, dossier: str = DOSSIER_SORTIE) -> None:
     os.makedirs(dossier, exist_ok=True)
     labels = [r.label for r in resultats]
     couleurs = ["#4C78A8" if r.mode == "A" else "#54A24B" for r in resultats]

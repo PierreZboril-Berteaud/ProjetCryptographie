@@ -1,8 +1,7 @@
 # Primitives cryptographiques
 
 Le dossier `src/crypto_core/` regroupe les opérations cryptographiques de bas
-niveau. Il ne gère ni la conversation ni le transport réseau. Le protocole qui
-combine ces fonctions est décrit dans [Architecture et protocole](protocole.md).
+niveau.
 
 ## Chiffrement hybride
 

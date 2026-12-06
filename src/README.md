@@ -345,7 +345,7 @@ privées sont chiffrées sur disque et déverrouillées en mémoire. Le mode
 
 ## Dossier `attacks/`
 
-Ces fonctions sont des démonstrations pédagogiques sur des paquets contrôlés,
+Ces fonctions sont des démonstrations sur des paquets contrôlés,
 et non des outils d'attaque contre un service externe.
 
 ### Fonctions de `attacker.py`

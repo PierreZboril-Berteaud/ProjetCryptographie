@@ -1,6 +1,6 @@
 # Messagerie hybride — projet de cryptographie
 
-Projet pédagogique en Python qui illustre le chiffrement hybride, les
+Projet en Python qui illustre le chiffrement hybride, les
 signatures, la protection contre le rejeu, l'échange de clés et plusieurs
 scénarios de démonstration. Ce dépôt propose des démonstrations en mémoire,
 sur un réseau local et avec un coffre de clés; ce n'est pas une messagerie

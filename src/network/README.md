@@ -113,10 +113,6 @@ la clé permet de retrouver la clé AES du paquet. Ce n'est pas une attaque qui
 casse le coffre-fort : le mot de passe est fourni volontairement pour la
 démonstration.
 
-Ce mode est volontairement pédagogique : en pratique, Mallory ne devrait pas
-avoir accès au coffre ni au mot de passe de Bob.
-
-
 ## Benchmark réseau
 
 Pour mesurer les modes A et B sur des sockets TCP locales, avec plusieurs

@@ -83,7 +83,7 @@ Le client envoie toujours `127.0.0.1:5001`.
 
 `main()` parse un mode, écoute une connexion sur `127.0.0.1:5001` et reçoit
 un dictionnaire JSON. Selon le choix, il le transmet, le modifie, le rejoue,
-le re-signe ou tente le déchiffrement pédagogique avec la clé privée de Bob.
+le re-signe ou tente le déchiffrement avec la clé privée de Bob.
 
 `dict_vers_paquet(...)` reconstruit un objet `Paquet` à partir du JSON et
 décode les champs Base64. `paquet_vers_dict(...)` effectue la conversion

@@ -2,8 +2,7 @@
 
 ## Lancer la démonstration réseau
 
-Après avoir préparé les coffres et démarré Bob, lancez Mallory depuis la racine
-du dépôt, puis Alice dans un autre terminal :
+Après avoir lancé server.py et client.py
 
 ```powershell
 python -m src.attacks.attacker falsification

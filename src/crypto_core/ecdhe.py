@@ -16,21 +16,13 @@ def generer_paire_ephemere() -> tuple[X25519PrivateKey, bytes]:
     return cle_privee, cle_publique_octets
 
 
-def calculer_secret_partage(
-    cle_privee_ephemere: X25519PrivateKey,
-    cle_publique_pair_octets: bytes,
-) -> bytes:
+def calculer_secret_partage(cle_privee_ephemere: X25519PrivateKey, cle_publique_pair_octets: bytes) -> bytes:
     """Calcule le secret partagé X25519 (32 octets) avec la clé publique du pair."""
     cle_publique_pair = X25519PublicKey.from_public_bytes(cle_publique_pair_octets)
     return cle_privee_ephemere.exchange(cle_publique_pair)
 
 
-def deriver_cle_session(
-    secret_partage: bytes,
-    cle_pub_a: bytes,
-    cle_pub_b: bytes,
-    sel: bytes | None = None,
-) -> bytearray:
+def deriver_cle_session(secret_partage: bytes, cle_pub_a: bytes, cle_pub_b: bytes, sel: bytes | None = None) -> bytearray:
     """Dérive une clé AES-256 dans un bytearray (effaçable en mémoire) via HKDF-SHA256.
 
     Les deux clés publiques sont triées pour que les deux pairs obtiennent

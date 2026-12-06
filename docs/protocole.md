@@ -1,7 +1,7 @@
 # Architecture et protocole de messagerie
 
 Cette page explique comment les modules `src/protocol/` transforment un texte
-en paquet puis le reçoivent. La combinaison utilisée est appelée **mode A** :
+en paquet puis le reçoivent. La combinaison du **mode A** est :
 
 - AES-256-GCM chiffre le corps du message;
 - RSA-OAEP protège la clé AES pour Bob;
@@ -83,6 +83,22 @@ sa vérification.
 La signature n'inclut pas le champ `signature` lui-même. Voir
 [Structure du paquet](paquet.md) pour le type, le rôle et la visibilité de
 chaque champ.
+
+## `mode_b.py` — session éphémère
+
+Chaque participant génère une paire X25519 éphémère et signe son message de
+handshake avec sa clé RSA-PSS. Après vérification des identités et de la
+signature du pair, les deux participants dérivent une clé de session AES-256
+avec HKDF-SHA-256.
+
+Les messages utilisent AES-GCM avec un nonce aléatoire ; l'expéditeur, le
+destinataire, le compteur et l'horodatage sont authentifiés comme AAD. Le
+récepteur refuse un compteur déjà vu ou un nonce répété dans la session.
+La fermeture écrase le tampon de la clé de session, sans garantir l'effacement
+de toutes les copies en mémoire que Python ou les bibliothèques peuvent créer.
+
+Le chat local et les benchmarks utilisent ce mode. La démonstration réseau
+interactive Alice–Mallory–Bob utilise uniquement le mode A.
 
 ## `replay.py` — protection contre le rejeu
 

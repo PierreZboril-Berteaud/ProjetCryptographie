@@ -1,23 +1,5 @@
 # Documentation du projet
 
-Bienvenue dans la documentation de la messagerie hybride. Elle explique le
-fonctionnement du code et les commandes de démonstration, sans supposer de
-connaissances préalables en cryptographie.
-
-## Parcours conseillé
-
-1. Lire [l'architecture et le protocole](protocole.md) pour comprendre le
-   chemin d'un message d'Alice à Bob.
-2. Consulter [les primitives cryptographiques](cryptographie.md) pour
-   comprendre AES-GCM, RSA-OAEP, RSA-PSS et Scrypt.
-3. Lire [le coffre de clés](keystore.md) pour comprendre le stockage protégé
-   d'une clé privée.
-4. Suivre [la démonstration réseau](network.md) pour lancer Alice, Mallory et
-   Bob dans trois terminaux.
-5. Explorer [les démonstrations d'attaques](attacks.md) pour comprendre les
-   scénarios contrôlés et leurs résultats attendus.
-6. Utiliser [la référence du paquet](paquet.md) pour le détail de chaque champ.
-
 ## Documentation par dossier et fichier
 
 | Code | Documentation |
@@ -45,7 +27,3 @@ flowchart LR
     V --> R["Vérifie le compteur anti-rejeu"]
     R --> D["Déchiffre la clé AES puis le message"]
 ```
-
-Le réseau est une démonstration locale sur `127.0.0.1`, pas une messagerie
-Internet prête à être déployée. Les limites importantes sont résumées dans
-[les limites de sécurité](protocole.md#limites-à-connaître).

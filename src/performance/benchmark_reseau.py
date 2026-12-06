@@ -271,12 +271,7 @@ class RelaisMallory:
                                 conn_alice.sendall(rep)
 
 
-def _echanger_trame(
-    port_mallory: int,
-    trame: bytes,
-    sock_persistante: socket.socket | None,
-    rfile_persistante,
-) -> tuple[dict, int]:
+def _echanger_trame(port_mallory: int, trame: bytes, sock_persistante: socket.socket | None, rfile_persistante) -> tuple[dict, int]:
     if sock_persistante is not None and rfile_persistante is not None:
         sock_persistante.sendall(trame)
         rep, taille_rep = _lire_trame(rfile_persistante)
@@ -292,13 +287,7 @@ def _echanger_trame(
         return rep, taille_rep
 
 
-def executer_scenario(
-    mode: str,
-    taille_rsa: int,
-    taille_msg: int,
-    nb_messages: int,
-    transport: str,
-) -> ResultatReseau:
+def executer_scenario(mode: str, taille_rsa: int, taille_msg: int, nb_messages: int, transport: str) -> ResultatReseau:
     """Execute un scenario reseau complet Alice -> Mallory -> Bob -> ACK."""
     t_kg = time.perf_counter()
     alice_priv, alice_pub = generer_cle_rsa(taille_rsa)

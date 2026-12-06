@@ -3,11 +3,7 @@
 from __future__ import annotations
 
 
-def afficher_metriques_message(
-    metriques: dict[str, float | int],
-    mode: str = "A",
-    taille_rsa: int | None = None,
-) -> None:
+def afficher_metriques_message(metriques: dict[str, float | int], mode: str = "A",taille_rsa: int | None = None) -> None:
     """Affiche en direct les temps (ms) et la taille du paquet pour un message."""
     etape = str(metriques.get("etape", "message"))
     aes_ms = float(metriques.get("temps_aes_ms", 0.0))

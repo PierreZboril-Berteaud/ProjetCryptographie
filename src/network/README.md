@@ -116,18 +116,6 @@ démonstration.
 Ce mode est volontairement pédagogique : en pratique, Mallory ne devrait pas
 avoir accès au coffre ni au mot de passe de Bob.
 
-## Limites
-
-Ce réseau est local et utilise seulement TCP sur `127.0.0.1`. Il permet de
-voir les scénarios, mais il n'est pas une application Internet complète.
-
-Les coffres sont stockés localement. Les clés privées restent chiffrées sur
-disque, mais sont déverrouillées en mémoire pendant l'exécution. La protection
-contre le rejeu existe seulement tant que le serveur Bob tourne.
-Alice démarre toujours avec le compteur 1 et Mallory traite un seul paquet par
-lancement. Pour une nouvelle démonstration après un message accepté, redémarrez
-Bob et Mallory avant de relancer Alice ; sinon Bob refusera ce compteur comme un
-rejeu.
 
 ## Benchmark réseau
 
